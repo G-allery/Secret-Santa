@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { resolveEventRow } from '@/lib/auth';
 import { LOCALE_COOKIE_NAME, normalizeLocale } from '@/lib/i18n';
 import { formatEventDateTime } from '@/lib/timezone';
+import { getRequestBaseUrl } from '@/lib/site-url';
 import type { EventRecord } from '@/lib/services/events';
 import { PublicJoinClient } from '@/components/PublicJoinClient';
 
@@ -12,8 +13,15 @@ export async function generateMetadata(context: {
 }): Promise<Metadata> {
   const { eventId: idOrSlug } = await context.params;
   const event = await resolveEventRow<EventRecord>(idOrSlug);
+  const baseUrl = await getRequestBaseUrl();
+  const ogImageUrl = `${baseUrl}/join/${encodeURIComponent(idOrSlug)}/opengraph-image`;
+
   if (!event) {
-    return { title: 'Secret Santa — Join Event' };
+    return {
+      title: 'Secret Santa — Join Event',
+      openGraph: { images: [{ url: ogImageUrl, width: 1200, height: 630 }] },
+      twitter: { card: 'summary_large_image', images: [ogImageUrl] },
+    };
   }
 
   const dateText = formatEventDateTime(event.exchange_at, event.timezone, 'ar');
@@ -28,11 +36,13 @@ export async function generateMetadata(context: {
       title,
       description,
       type: 'website',
+      images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title }],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
+      images: [ogImageUrl],
     },
   };
 }

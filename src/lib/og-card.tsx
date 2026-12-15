@@ -10,9 +10,9 @@ export function renderChristmasOgCard(opts: {
   accent: 'red' | 'green' | 'gold';
 }) {
   const accentColors = {
-    red: { primary: '#B91C1C', secondary: '#14532D', pillBg: '#DC2626' },
-    green: { primary: '#14532D', secondary: '#991B1B', pillBg: '#15803D' },
-    gold: { primary: '#991B1B', secondary: '#14532D', pillBg: '#D97706' },
+    red: { primary: '#991B1B', pillBg: '#DC2626' },
+    green: { primary: '#14532D', pillBg: '#15803D' },
+    gold: { primary: '#991B1B', pillBg: '#D97706' },
   }[opts.accent];
 
   return new ImageResponse(
@@ -24,14 +24,14 @@ export function renderChristmasOgCard(opts: {
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
-          background: `linear-gradient(135deg, #0B2E1A 0%, ${accentColors.primary} 55%, #14532D 100%)`,
-          padding: '52px',
+          background: `linear-gradient(135deg, #072213 0%, ${accentColors.primary} 55%, #14532D 100%)`,
+          padding: '48px 54px',
           fontFamily: 'sans-serif',
           color: '#FFFDF9',
           position: 'relative',
         }}
       >
-        {/* Top festive border bar */}
+        {/* Top festive gold bar */}
         <div
           style={{
             position: 'absolute',
@@ -39,78 +39,62 @@ export function renderChristmasOgCard(opts: {
             left: 0,
             right: 0,
             height: '12px',
-            background: '#D4AF37',
+            background: '#FBBF24',
             display: 'flex',
           }}
         />
 
-        {/* Decorative snow dots */}
+        {/* Top row: Badge + Christmas Gift Box Artwork */}
         <div
           style={{
-            position: 'absolute',
-            top: '48px',
-            right: '64px',
-            width: '18px',
-            height: '18px',
-            borderRadius: '999px',
-            background: 'rgba(255,255,255,0.45)',
             display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            width: '100%',
           }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            top: '120px',
-            right: '140px',
-            width: '10px',
-            height: '10px',
-            borderRadius: '999px',
-            background: 'rgba(253,230,138,0.65)',
-            display: 'flex',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '110px',
-            right: '88px',
-            width: '14px',
-            height: '14px',
-            borderRadius: '999px',
-            background: 'rgba(255,255,255,0.35)',
-            display: 'flex',
-          }}
-        />
-
-        {/* Badge */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        >
           <div
             style={{
               background: accentColors.pillBg,
               border: '2px solid #FDE68A',
               color: '#FFFFFF',
-              padding: '10px 24px',
+              padding: '10px 26px',
               borderRadius: '999px',
               fontSize: '24px',
-              fontWeight: 700,
+              fontWeight: 800,
               display: 'flex',
             }}
           >
             {opts.badge}
           </div>
+
+          {/* Festive Gift Box SVG Illustration */}
+          <svg width="88" height="88" viewBox="0 0 64 64" fill="none">
+            <rect width="64" height="64" rx="16" fill="#0B2E1A" />
+            <rect x="16" y="28" width="32" height="22" rx="4" fill="#DC2626" />
+            <rect x="13" y="22" width="38" height="7.5" rx="2.5" fill="#EF4444" />
+            <rect x="29" y="22" width="6" height="28" fill="#FBBF24" />
+            <rect x="16" y="36" width="32" height="4" fill="#FBBF24" />
+            <path d="M32 22C32 22 24 13 20.5 16.2C17.8 18.7 22.5 22 32 22Z" fill="#FBBF24" />
+            <path d="M32 22C32 22 40 13 43.5 16.2C46.2 18.7 41.5 22 32 22Z" fill="#FBBF24" />
+            <path
+              d="M32 6L33.5 9.8L37.5 10.1L34.4 12.7L35.4 16.5L32 14.4L28.6 16.5L29.6 12.7L26.5 10.1L30.5 9.8L32 6Z"
+              fill="#FDE68A"
+            />
+          </svg>
         </div>
 
-        {/* Center Title & Subtitle */}
+        {/* Center Title & Subtitle Card */}
         <div
           style={{
             display: 'flex',
             flexDirection: 'column',
-            gap: '18px',
-            background: 'rgba(255, 253, 249, 0.96)',
+            gap: '16px',
+            background: 'rgba(255, 253, 249, 0.97)',
             color: '#0B2E1A',
-            padding: '42px 46px',
+            padding: '40px 46px',
             borderRadius: '28px',
-            borderLeft: '12px solid #B91C1C',
+            borderLeft: '14px solid #B91C1C',
             boxShadow: '0 20px 50px rgba(0,0,0,0.35)',
           }}
         >
@@ -127,7 +111,7 @@ export function renderChristmasOgCard(opts: {
           </div>
           <div
             style={{
-              fontSize: '28px',
+              fontSize: '27px',
               fontWeight: 500,
               color: '#374151',
               lineHeight: 1.35,
@@ -146,7 +130,7 @@ export function renderChristmasOgCard(opts: {
             justifyContent: 'space-between',
             fontSize: '24px',
             color: '#FDE68A',
-            fontWeight: 700,
+            fontWeight: 800,
           }}
         >
           <div style={{ display: 'flex' }}>SECRET SANTA</div>

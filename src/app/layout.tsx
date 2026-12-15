@@ -4,6 +4,7 @@ import { IBM_Plex_Sans_Arabic, Inter } from 'next/font/google';
 import './globals.css';
 import { getDirection, LOCALE_COOKIE_NAME, normalizeLocale, t } from '@/lib/i18n';
 import { getResolvedDictionary } from '@/lib/i18n/server';
+import { getRequestBaseUrl } from '@/lib/site-url';
 import { SnowfallParticles } from '@/components/SnowfallParticles';
 import { I18nProvider } from '@/components/I18nProvider';
 
@@ -33,7 +34,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = normalizeLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
   const title = t('app.title', locale);
   const description = t('app.subtitle', locale);
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const baseUrl = await getRequestBaseUrl();
+  const ogImageUrl = `${baseUrl}/opengraph-image`;
 
   return {
     metadataBase: new URL(baseUrl),
@@ -43,11 +45,13 @@ export async function generateMetadata(): Promise<Metadata> {
       title,
       description,
       type: 'website',
+      images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title }],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
+      images: [ogImageUrl],
     },
   };
 }
