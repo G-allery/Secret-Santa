@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { getDb, type DbAdapter } from './index';
+import { SCHEMA_SQL } from './schema-sql';
 import { hashPassword } from '../crypto';
 import { DEFAULT_TIMEZONE } from '../timezone';
 
@@ -8,48 +7,40 @@ declare global {
   var __secretSantaInitPromise: Promise<void> | undefined;
 }
 
-const INITIAL_SCHEMA_FALLBACK = `
-CREATE TABLE IF NOT EXISTS users (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email TEXT NOT NULL UNIQUE,
-  name TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('global_owner', 'event_admin')),
-  password_hash TEXT NOT NULL,
-  is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  supabase_auth_id UUID UNIQUE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-`;
-
 async function runBootstrap(db: DbAdapter): Promise<void> {
-  const migrationPath = path.join(process.cwd(), 'supabase', 'migrations', '001_initial_schema.sql');
-  const schemaSql = fs.existsSync(migrationPath)
-    ? fs.readFileSync(migrationPath, 'utf8')
-    : INITIAL_SCHEMA_FALLBACK;
+  await db.exec(SCHEMA_SQL);
 
-  await db.exec(schemaSql);
+  const configuredEmail = process.env.INITIAL_OWNER_EMAIL?.trim().toLowerCase();
+  const ownerEmail = configuredEmail || 'owner@secretsanta.local';
+  const ownerName = process.env.INITIAL_OWNER_NAME?.trim() || 'Platform Owner';
+  const ownerPassword = process.env.INITIAL_OWNER_PASSWORD || 'OwnerAdmin#2026';
 
-  // Seed initial Global Owner if none exists
-  const existingOwners = await db.query<{ id: string }>(
-    `SELECT id FROM users WHERE role = 'global_owner' LIMIT 1`
+  let ownerId: string | null = null;
+
+  // Ensure the configured INITIAL_OWNER_EMAIL exists as a global_owner (even if another owner existed)
+  const targetOwnerRes = await db.query<{ id: string }>(
+    `SELECT id FROM users WHERE email = $1 LIMIT 1`,
+    [ownerEmail]
   );
 
-  let ownerId: string | null = existingOwners.rows[0]?.id ?? null;
-
-  if (!ownerId) {
-    const ownerEmail = (process.env.INITIAL_OWNER_EMAIL || 'owner@secretsanta.local').toLowerCase();
-    const ownerName = process.env.INITIAL_OWNER_NAME || 'Platform Owner';
-    const ownerPassword = process.env.INITIAL_OWNER_PASSWORD || 'OwnerAdmin#2026';
-
-    const inserted = await db.query<{ id: string }>(
-      `INSERT INTO users (email, name, role, password_hash)
-       VALUES ($1, $2, 'global_owner', $3)
-       ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name
-       RETURNING id`,
-      [ownerEmail, ownerName, hashPassword(ownerPassword)]
+  if (targetOwnerRes.rows[0]) {
+    ownerId = targetOwnerRes.rows[0].id;
+  } else {
+    const existingOwners = await db.query<{ id: string }>(
+      `SELECT id FROM users WHERE role = 'global_owner' LIMIT 1`
     );
-    ownerId = inserted.rows[0]?.id ?? null;
+    if (!existingOwners.rows[0] || configuredEmail) {
+      const inserted = await db.query<{ id: string }>(
+        `INSERT INTO users (email, name, role, password_hash)
+         VALUES ($1, $2, 'global_owner', $3)
+         ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name
+         RETURNING id`,
+        [ownerEmail, ownerName, hashPassword(ownerPassword)]
+      );
+      ownerId = inserted.rows[0]?.id ?? null;
+    } else {
+      ownerId = existingOwners.rows[0].id;
+    }
   }
 
   // Seed initial SECRET SANTA lookup verification password (hashed) if not yet configured

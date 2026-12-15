@@ -68,8 +68,16 @@ async function createPgAdapter(connectionString: string): Promise<DbAdapter> {
 
 async function createPgliteAdapter(): Promise<DbAdapter> {
   const { PGlite } = await import('@electric-sql/pglite');
-  const dataDir =
-    process.env.PGLITE_DATA_DIR || path.join(process.cwd(), '.data', 'pglite');
+  const defaultLocalDir = process.env.VERCEL
+    ? '/tmp/secret-santa-pglite'
+    : path.join(process.cwd(), '.data', 'pglite');
+  const dataDir = process.env.PGLITE_DATA_DIR || defaultLocalDir;
+
+  if (process.env.VERCEL) {
+    console.warn(
+      'Warning: DATABASE_URL is not set on Vercel; falling back to ephemeral /tmp PGlite storage. Set DATABASE_URL to Supabase PostgreSQL for persistent production data.'
+    );
+  }
 
   if (dataDir !== 'memory://') {
     fs.mkdirSync(path.dirname(dataDir), { recursive: true });
@@ -107,7 +115,11 @@ async function createPgliteAdapter(): Promise<DbAdapter> {
 export async function getDb(): Promise<DbAdapter> {
   if (!globalThis.__secretSantaDbPromise) {
     globalThis.__secretSantaDbPromise = (async () => {
-      const databaseUrl = process.env.DATABASE_URL;
+      const databaseUrl =
+        process.env.DATABASE_URL ||
+        process.env.POSTGRES_URL ||
+        process.env.POSTGRES_PRISMA_URL ||
+        process.env.SUPABASE_DB_URL;
       if (databaseUrl && databaseUrl.trim().length > 0) {
         return createPgAdapter(databaseUrl.trim());
       }
