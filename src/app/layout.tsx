@@ -72,7 +72,15 @@ export default async function RootLayout({
         <SnowfallParticles />
         <div className="ss-garland-bar w-full shrink-0 relative z-30" />
         <I18nProvider locale={locale} dictionary={dictionary}>
-          <div className="relative z-10 flex-1 flex flex-col">{children}</div>
+          <div className="relative z-10 flex-1 flex flex-col">
+            <div className="flex-1 flex flex-col">{children}</div>
+            <footer
+              className="py-2 text-center text-[11px] text-[#FBF7F0]/65 tracking-wide"
+              dir="ltr"
+            >
+              Made by Mark .
+            </footer>
+          </div>
         </I18nProvider>
       </body>
     </html>
