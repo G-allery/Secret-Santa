@@ -36,7 +36,7 @@ export async function generateMetadata(context: {
     ? `أخيراً وقت الحقيقة جه في Secret Santa! 🎅🏻✨`
     : `العد التنازلي شغال.. قربنا نعرف أسرار Secret Santa 🎅🏻⏳`;
   const description = isRevealed
-    ? `اللي حابب يشوف مين كان بيهادي مين في ${event.name} يخش هنا ❤️`
+    ? `اللي حابب يشوف مين كان بيهادي مين في يخش هنا ❤️`
     : `القائمة الكاملة لـ ${event.name} هتظهر هنا تلقائياً بعد انتهاء الوقت ❤️`;
 
   return {

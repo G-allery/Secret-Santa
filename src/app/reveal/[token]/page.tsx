@@ -13,7 +13,7 @@ export async function generateMetadata(context: {
   const pageUrl = `${baseUrl}/reveal/${encodeURIComponent(token)}`;
   const ogImageUrl = `${baseUrl}/og/play/card.png`;
   const title = 'دعوتك السرية وصلت، ده وقت Secret Santa 🎅🏻🫰🏻';
-  const description = 'خش افتح اللينك الخاص بيك لوحدك وشوف هتجيب هدية لمين 🎁❤️';
+  const description = 'خش افتح اللينك الخاص بيك لوحدك وشوف هتجيب هدية لمين 🎁❤️ ومتقولش لحد 🤫';
 
   return {
     title,

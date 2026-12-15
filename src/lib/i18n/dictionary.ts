@@ -725,12 +725,6 @@ export const TRANSLATION_DICTIONARY = {
   },
 
   // Screenshot Protection
-  'sec.holdToReveal': {
-    ar: 'اضغط مع الاستمرار هنا لعرض الاسم — بيختفي فوراً لما ترفع إيدك',
-    en: 'Press & hold here to view match — hides instantly when released',
-    approved: false,
-    category: 'security',
-  },
   'sec.hiddenOnBlur': {
     ar: 'تم إخفاء الاسم مؤقتاً لحماية الخصوصية — ارجع للصفحة أو اضغط للعرض',
     en: 'Hidden while window is inactive for privacy — return or tap to view',
@@ -860,6 +854,56 @@ export const TRANSLATION_DICTIONARY = {
     en: 'Copy Share Text',
     approved: false,
     category: 'common',
+  },
+
+  // Secret Santa Rules
+  'rules.title': {
+    ar: '🎅 قوانين السيكريت سانتا',
+    en: '🎅 Secret Santa Rules',
+    approved: false,
+    category: 'reveal',
+  },
+  'rules.1': {
+    ar: 'ممنوع تقول لأي حد مين الشخص اللي طلعلك',
+    en: "Don't tell anyone who you got.",
+    approved: false,
+    category: 'reveal',
+  },
+  'rules.2': {
+    ar: 'ممنوع تبدّل الشخص اللي طلعلك مع أي حد.',
+    en: "Don't swap your assigned person with anyone else.",
+    approved: false,
+    category: 'reveal',
+  },
+  'rules.3': {
+    ar: 'خليك ملتزم بسعر الهديه اللي اتحدد.',
+    en: 'Stick to the agreed gift budget.',
+    approved: false,
+    category: 'reveal',
+  },
+  'rules.4': {
+    ar: 'اختار هدية مناسبة ولطيفة للشخص اللي طلعلك.',
+    en: 'Choose a thoughtful and suitable gift for your assigned person.',
+    approved: false,
+    category: 'reveal',
+  },
+  'rules.5': {
+    ar: 'التزم بموعد تسليم الهدايا.',
+    en: 'Make sure to deliver your gift on time.',
+    approved: false,
+    category: 'reveal',
+  },
+  'rules.6': {
+    ar: 'استمتع باللعبة ومتنساش إن الهدف إننا نفرّح بعض ❤️',
+    en: 'Most importantly, have fun and remember that the goal is to make each other happy! ❤️',
+    approved: false,
+    category: 'reveal',
+  },
+  'rules.acceptBtn': {
+    ar: 'أوافق على القوانين وأتعهد بالالتزام بها',
+    en: 'I Accept the Rules',
+    approved: false,
+    category: 'reveal',
   },
 
   // Validation

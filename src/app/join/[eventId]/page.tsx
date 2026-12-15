@@ -31,7 +31,7 @@ export async function generateMetadata(context: {
   }
 
   const title = `السنة الجديدة قربت، فا ده وقت Secret Santa 🎅🏻🫰🏻`;
-  const description = `اللي حابب يدخل ويلعب في ${event.name} يخش يكتب اسمه هنا ❤️`;
+  const description = `اللي حابب يدخل ويلعب يخش يكتب اسمه هنا ❤️`;
 
   return {
     title,

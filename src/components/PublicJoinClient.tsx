@@ -7,6 +7,7 @@ import { useT } from './I18nProvider';
 import { formatEventDateTime } from '@/lib/timezone';
 import { GiftCrest, HollyCorner, PineDivider } from './SantaMotif';
 import { LanguageToggle } from './LanguageToggle';
+import { RulesCard } from './RulesCard';
 
 interface PublicEventInfo {
   id: string;
@@ -190,7 +191,7 @@ export function PublicJoinClient({
           <PineDivider />
 
           {registeredName ? (
-            <div className="text-center space-y-3 py-2 ss-animate-in">
+            <div className="text-center space-y-4 py-2 ss-animate-in">
               <div className="w-14 h-14 rounded-full bg-emerald-100 text-[#15803D] mx-auto flex items-center justify-center border-2 border-[#15803D]/30">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
@@ -199,6 +200,7 @@ export function PublicJoinClient({
               <p className="text-sm text-[#1E2420]/80 leading-relaxed">
                 {t('reg.successBody')}
               </p>
+              <RulesCard />
             </div>
           ) : deviceLocked ? (
             <div
