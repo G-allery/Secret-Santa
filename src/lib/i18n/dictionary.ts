@@ -900,7 +900,7 @@ export const TRANSLATION_DICTIONARY = {
     category: 'reveal',
   },
   'rules.acceptBtn': {
-    ar: 'أوافق على القوانين وأتعهد بالالتزام بها',
+    ar: 'موافق على القوانين وهلتزم بيها',
     en: 'I Accept the Rules',
     approved: false,
     category: 'reveal',
