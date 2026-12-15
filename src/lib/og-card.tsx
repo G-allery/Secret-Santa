@@ -10,9 +10,9 @@ export function renderChristmasOgCard(opts: {
   accent: 'red' | 'green' | 'gold';
 }) {
   const accentColors = {
-    red: { primary: '#991B1B', pillBg: '#DC2626' },
-    green: { primary: '#14532D', pillBg: '#15803D' },
-    gold: { primary: '#991B1B', pillBg: '#D97706' },
+    red: { bg: '#7F1D1D', pillBg: '#DC2626' },
+    green: { bg: '#0B2E1A', pillBg: '#15803D' },
+    gold: { bg: '#14532D', pillBg: '#B91C1C' },
   }[opts.accent];
 
   return new ImageResponse(
@@ -24,7 +24,7 @@ export function renderChristmasOgCard(opts: {
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
-          background: `linear-gradient(135deg, #072213 0%, ${accentColors.primary} 55%, #14532D 100%)`,
+          backgroundColor: accentColors.bg,
           padding: '48px 54px',
           fontFamily: 'sans-serif',
           color: '#FFFDF9',
@@ -39,7 +39,7 @@ export function renderChristmasOgCard(opts: {
             left: 0,
             right: 0,
             height: '12px',
-            background: '#FBBF24',
+            backgroundColor: '#FBBF24',
             display: 'flex',
           }}
         />
@@ -55,7 +55,7 @@ export function renderChristmasOgCard(opts: {
         >
           <div
             style={{
-              background: accentColors.pillBg,
+              backgroundColor: accentColors.pillBg,
               border: '2px solid #FDE68A',
               color: '#FFFFFF',
               padding: '10px 26px',
@@ -68,9 +68,8 @@ export function renderChristmasOgCard(opts: {
             {opts.badge}
           </div>
 
-          {/* Festive Gift Box SVG Illustration */}
           <svg width="88" height="88" viewBox="0 0 64 64" fill="none">
-            <rect width="64" height="64" rx="16" fill="#0B2E1A" />
+            <rect width="64" height="64" rx="16" fill="#072213" />
             <rect x="16" y="28" width="32" height="22" rx="4" fill="#DC2626" />
             <rect x="13" y="22" width="38" height="7.5" rx="2.5" fill="#EF4444" />
             <rect x="29" y="22" width="6" height="28" fill="#FBBF24" />
@@ -90,12 +89,11 @@ export function renderChristmasOgCard(opts: {
             display: 'flex',
             flexDirection: 'column',
             gap: '16px',
-            background: 'rgba(255, 253, 249, 0.97)',
+            backgroundColor: '#FFFDF9',
             color: '#0B2E1A',
             padding: '40px 46px',
             borderRadius: '28px',
             borderLeft: '14px solid #B91C1C',
-            boxShadow: '0 20px 50px rgba(0,0,0,0.35)',
           }}
         >
           <div
@@ -135,6 +133,21 @@ export function renderChristmasOgCard(opts: {
         >
           <div style={{ display: 'flex' }}>SECRET SANTA</div>
           <div style={{ display: 'flex', color: '#FFFFFF' }}>{opts.footer}</div>
+        </div>
+
+        {/* Very tiny, subtle watermark */}
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '10px',
+            right: '18px',
+            fontSize: '11px',
+            fontWeight: 500,
+            color: 'rgba(255, 255, 255, 0.24)',
+            display: 'flex',
+          }}
+        >
+          Made by Mark
         </div>
       </div>
     ),

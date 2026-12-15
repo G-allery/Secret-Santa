@@ -14,12 +14,17 @@ export async function generateMetadata(context: {
   const { eventId: idOrSlug } = await context.params;
   const event = await resolveEventRow<EventRecord>(idOrSlug);
   const baseUrl = await getRequestBaseUrl();
-  const ogImageUrl = `${baseUrl}/join/${encodeURIComponent(idOrSlug)}/opengraph-image`;
+  const pageUrl = `${baseUrl}/join/${encodeURIComponent(idOrSlug)}`;
+  const ogImageUrl = `${baseUrl}/og/join/card.png?event=${encodeURIComponent(idOrSlug)}`;
 
   if (!event) {
     return {
       title: 'Secret Santa — Join Event',
-      openGraph: { images: [{ url: ogImageUrl, width: 1200, height: 630 }] },
+      openGraph: {
+        url: pageUrl,
+        siteName: 'Secret Santa',
+        images: [{ url: ogImageUrl, secureUrl: ogImageUrl, width: 1200, height: 630, type: 'image/png' }],
+      },
       twitter: { card: 'summary_large_image', images: [ogImageUrl] },
     };
   }
@@ -35,8 +40,19 @@ export async function generateMetadata(context: {
     openGraph: {
       title,
       description,
+      url: pageUrl,
+      siteName: 'Secret Santa',
       type: 'website',
-      images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title }],
+      images: [
+        {
+          url: ogImageUrl,
+          secureUrl: ogImageUrl,
+          width: 1200,
+          height: 630,
+          type: 'image/png',
+          alt: title,
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',

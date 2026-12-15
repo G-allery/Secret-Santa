@@ -35,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = t('app.title', locale);
   const description = t('app.subtitle', locale);
   const baseUrl = await getRequestBaseUrl();
-  const ogImageUrl = `${baseUrl}/opengraph-image`;
+  const ogImageUrl = `${baseUrl}/og/home/card.png`;
 
   return {
     metadataBase: new URL(baseUrl),
@@ -44,8 +44,19 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title,
       description,
+      url: baseUrl,
+      siteName: 'Secret Santa',
       type: 'website',
-      images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title }],
+      images: [
+        {
+          url: ogImageUrl,
+          secureUrl: ogImageUrl,
+          width: 1200,
+          height: 630,
+          type: 'image/png',
+          alt: title,
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',

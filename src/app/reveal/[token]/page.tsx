@@ -10,7 +10,8 @@ export async function generateMetadata(context: {
 }): Promise<Metadata> {
   const { token } = await context.params;
   const baseUrl = await getRequestBaseUrl();
-  const ogImageUrl = `${baseUrl}/reveal/${encodeURIComponent(token)}/opengraph-image`;
+  const pageUrl = `${baseUrl}/reveal/${encodeURIComponent(token)}`;
+  const ogImageUrl = `${baseUrl}/og/play/card.png`;
   const title = '🎁 دعوتك السرية لسيكرت سانتا جاهزة! | Your Secret Santa Invite';
   const description =
     'افتح رابط دعوتك الخاص لما تكون لوحدك عشان تعرف هتجيب هدية لمين 🎄 | Open your private one-time invite when nobody is looking to reveal your match!';
@@ -21,8 +22,19 @@ export async function generateMetadata(context: {
     openGraph: {
       title,
       description,
+      url: pageUrl,
+      siteName: 'Secret Santa',
       type: 'website',
-      images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title }],
+      images: [
+        {
+          url: ogImageUrl,
+          secureUrl: ogImageUrl,
+          width: 1200,
+          height: 630,
+          type: 'image/png',
+          alt: title,
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',
