@@ -26,4 +26,4 @@ A production-ready, mobile-first (360px+), Arabic-RTL-first multi-event Secret S
 ## Production Deployment (Vercel + Supabase)
 1. Apply `supabase/migrations/001_initial_schema.sql` and `supabase/migrations/002_rls_policies.sql` to your Supabase PostgreSQL project.
 2. Configure `DATABASE_URL`, `APP_SECRET`, `TOKEN_ENCRYPTION_KEY`, and `CRON_SECRET` in Vercel environment variables.
-3. `vercel.json` schedules `/api/cron/reveals` every minute to execute due event reveals automatically.
+3. `vercel.json` schedules a daily fallback cron on `/api/cron/reveals` (`0 0 * * *`, compatible with Vercel Hobby), while due reveals also publish automatically on demand whenever `/event-reveal/[eventId]`, `/api/events/[eventId]/public-reveal`, or event dashboards are visited.
