@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Calendar, EyeOff, Gift, Lock, ShieldAlert, Sparkles } from 'lucide-react';
+import { AlertTriangle, Calendar, Eye, EyeOff, Gift, Lock, ShieldAlert, Sparkles } from 'lucide-react';
 import type { Locale } from '@/lib/i18n';
 import { useT } from './I18nProvider';
 import { formatEventDateTime } from '@/lib/timezone';
@@ -21,7 +21,7 @@ export function PrivateInviteClient({
   const t = useT();
   const [state, setState] = useState<InvitationViewState>(initialState);
   const [redeeming, setRedeeming] = useState(false);
-  const [privacyHidden, setPrivacyHidden] = useState(false);
+  const [isPeeking, setIsPeeking] = useState(false);
   const [captureWarning, setCaptureWarning] = useState(false);
 
   const isMatchVisible = state.state === 'redeemed_same_session';
@@ -29,27 +29,40 @@ export function PrivateInviteClient({
   useEffect(() => {
     if (!isMatchVisible) return;
 
-    const triggerWarning = () => setCaptureWarning(true);
-    const handleVisibility = () => {
-      if (document.hidden) setPrivacyHidden(true);
+    const hideImmediately = (warn = false) => {
+      setIsPeeking(false);
+      if (warn) setCaptureWarning(true);
     };
-    const handleBlur = () => setPrivacyHidden(true);
+
+    const handleVisibility = () => {
+      if (document.hidden) hideImmediately(false);
+    };
+    const handleBlur = () => hideImmediately(false);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
       if (
         e.key === 'PrintScreen' ||
+        e.key === 'Meta' ||
+        e.key === 'OS' ||
+        e.key === 'F12' ||
+        (e.shiftKey && (e.metaKey || e.ctrlKey)) ||
         ((e.ctrlKey || e.metaKey) && (key === 'c' || key === 'p' || key === 's' || key === 'u'))
       ) {
         e.preventDefault();
-        setPrivacyHidden(true);
-        triggerWarning();
+        hideImmediately(true);
       }
     };
 
     const handleCopy = (e: ClipboardEvent) => {
       e.preventDefault();
-      triggerWarning();
+      hideImmediately(true);
+    };
+
+    const handleMultiTouch = (e: TouchEvent) => {
+      if (e.touches.length > 1) {
+        hideImmediately(true);
+      }
     };
 
     let origGetDisplayMedia: typeof navigator.mediaDevices.getDisplayMedia | undefined;
@@ -57,8 +70,7 @@ export function PrivateInviteClient({
     if (mediaDevices && typeof mediaDevices.getDisplayMedia === 'function') {
       origGetDisplayMedia = mediaDevices.getDisplayMedia.bind(mediaDevices);
       mediaDevices.getDisplayMedia = async (...args) => {
-        setPrivacyHidden(true);
-        triggerWarning();
+        hideImmediately(true);
         return origGetDisplayMedia!(...args);
       };
     }
@@ -66,13 +78,17 @@ export function PrivateInviteClient({
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('blur', handleBlur);
     window.addEventListener('keydown', handleKeyDown, { capture: true });
+    window.addEventListener('keyup', handleKeyDown, { capture: true });
     document.addEventListener('copy', handleCopy);
+    window.addEventListener('touchstart', handleMultiTouch, { passive: true });
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('blur', handleBlur);
       window.removeEventListener('keydown', handleKeyDown, { capture: true });
+      window.removeEventListener('keyup', handleKeyDown, { capture: true });
       document.removeEventListener('copy', handleCopy);
+      window.removeEventListener('touchstart', handleMultiTouch);
       if (mediaDevices && origGetDisplayMedia) {
         mediaDevices.getDisplayMedia = origGetDisplayMedia;
       }
@@ -220,30 +236,52 @@ export function PrivateInviteClient({
                       e.preventDefault();
                       setCaptureWarning(true);
                     }}
-                    className="relative rounded-2xl bg-gradient-to-br from-[#991B1B] via-[#B91C1C] to-[#14532D] text-white p-6 text-center space-y-2 border-2 border-[#FDE68A]/70 shadow-xl ss-protected-secret ss-no-print"
+                    className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#991B1B] via-[#B91C1C] to-[#14532D] text-white p-6 text-center space-y-2 border-2 border-[#FDE68A]/70 shadow-xl ss-protected-secret ss-no-print"
                   >
-                    {privacyHidden ? (
-                      <button
-                        type="button"
-                        onClick={() => setPrivacyHidden(false)}
-                        className="w-full py-5 flex flex-col items-center justify-center gap-2 text-[#FFFDF9] cursor-pointer"
-                      >
-                        <EyeOff className="w-6 h-6 text-[#FDE68A]" />
-                        <span className="text-xs sm:text-sm leading-relaxed">
-                          {t('sec.hiddenOnBlur')}
-                        </span>
-                      </button>
-                    ) : (
-                      <div className="ss-animate-in">
-                        <div className="text-xs text-[#FDE68A] font-bold">
-                          {t('invite.yourPersonIs')}
+                    {isPeeking ? (
+                      <div className="relative z-10 py-2">
+                        {/* Subtle anti-capture watermark */}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-15 text-[11px] font-bold tracking-widest -rotate-12 whitespace-nowrap"
+                        >
+                          {state.participant.displayName} • SECRET SANTA • {state.participant.displayName}
                         </div>
-                        <div className="text-2xl sm:text-3xl font-extrabold text-white mt-2 tracking-tight drop-shadow">
-                          {state.recipient.displayName}
+                        <div className="relative z-10">
+                          <div className="text-xs text-[#FDE68A] font-bold">
+                            {t('invite.yourPersonIs')}
+                          </div>
+                          <div className="text-2xl sm:text-3xl font-extrabold text-white mt-2 tracking-tight drop-shadow">
+                            {state.recipient.displayName}
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="py-3 flex flex-col items-center justify-center gap-2 text-[#FFFDF9]">
+                        <EyeOff className="w-7 h-7 text-[#FDE68A]" />
+                        <div className="text-xl font-bold tracking-[0.35em] text-white/70">
+                          ••••••••
                         </div>
                       </div>
                     )}
                   </div>
+
+                  {/* Press & Hold to Reveal Button */}
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      setIsPeeking(true);
+                    }}
+                    onPointerUp={() => setIsPeeking(false)}
+                    onPointerLeave={() => setIsPeeking(false)}
+                    onPointerCancel={() => setIsPeeking(false)}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="w-full ss-btn-green px-4 py-3.5 text-sm inline-flex items-center justify-center gap-2 touch-none select-none cursor-pointer ss-protected-secret ss-no-print"
+                  >
+                    <Eye className="w-4 h-4 text-[#FDE68A] shrink-0" />
+                    <span>{t('sec.holdToReveal')}</span>
+                  </button>
 
                   <p className="text-xs text-center text-[#14532D] font-semibold">
                     {t('invite.sessionBoundNotice')}

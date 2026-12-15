@@ -725,6 +725,12 @@ export const TRANSLATION_DICTIONARY = {
   },
 
   // Screenshot Protection
+  'sec.holdToReveal': {
+    ar: 'اضغط مع الاستمرار هنا لعرض الاسم — بيختفي فوراً لما ترفع إيدك',
+    en: 'Press & hold here to view match — hides instantly when released',
+    approved: false,
+    category: 'security',
+  },
   'sec.hiddenOnBlur': {
     ar: 'تم إخفاء الاسم مؤقتاً لحماية الخصوصية — ارجع للصفحة أو اضغط للعرض',
     en: 'Hidden while window is inactive for privacy — return or tap to view',
