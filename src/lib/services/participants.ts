@@ -37,9 +37,30 @@ export interface RegisterParticipantInput {
   clarificationNote?: string | null;
   confirmDuplicate?: boolean;
   clientFingerprint?: string | null;
+  deviceSignature?: string | null;
   source: 'self_registered' | 'admin_added';
   actorUserId?: string | null;
   ipAddress?: string | null;
+}
+
+export async function isDeviceAlreadyRegistered(
+  eventId: string,
+  clientFingerprint?: string | null,
+  deviceSignature?: string | null
+): Promise<boolean> {
+  if (!clientFingerprint && !deviceSignature) return false;
+  const db = await ensureDbReady();
+  const res = await db.query<{ id: string }>(
+    `SELECT id FROM event_participants
+     WHERE event_id = $1
+       AND (
+         ($2::text IS NOT NULL AND client_fingerprint = $2)
+         OR ($3::text IS NOT NULL AND device_signature = $3)
+       )
+     LIMIT 1`,
+    [eventId, clientFingerprint ?? null, deviceSignature ?? null]
+  );
+  return res.rows.length > 0;
 }
 
 export type RegisterParticipantResult =
@@ -74,11 +95,16 @@ export async function registerEventParticipant(
         return { status: 'registration_closed' };
       }
 
-      if (input.clientFingerprint) {
+      if (input.clientFingerprint || input.deviceSignature) {
         const deviceDup = await tx.query<{ id: string }>(
           `SELECT id FROM event_participants
-           WHERE event_id = $1 AND client_fingerprint = $2 LIMIT 1`,
-          [input.eventId, input.clientFingerprint]
+           WHERE event_id = $1
+             AND (
+               ($2::text IS NOT NULL AND client_fingerprint = $2)
+               OR ($3::text IS NOT NULL AND device_signature = $3)
+             )
+           LIMIT 1`,
+          [input.eventId, input.clientFingerprint ?? null, input.deviceSignature ?? null]
         );
         if (deviceDup.rows.length > 0) {
           return { status: 'already_registered_device' };
@@ -111,9 +137,9 @@ export async function registerEventParticipant(
     const inserted = await tx.query<EventParticipantRecord>(
       `INSERT INTO event_participants (
          event_id, participant_id, first_name, last_name, display_name,
-         normalized_name, clarification_note, duplicate_flagged, source, client_fingerprint
+         normalized_name, clarification_note, duplicate_flagged, source, client_fingerprint, device_signature
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        RETURNING *`,
       [
         input.eventId,
@@ -126,6 +152,7 @@ export async function registerEventParticipant(
         hasSameName,
         input.source,
         input.clientFingerprint ?? null,
+        input.deviceSignature ?? null,
       ]
     );
 

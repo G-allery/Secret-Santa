@@ -34,8 +34,9 @@ export async function logAdminAction(
 
 export function extractRequestIp(request: Request): string {
   const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) {
-    return forwarded.split(',')[0].trim();
+  let raw = forwarded ? forwarded.split(',')[0].trim() : request.headers.get('x-real-ip') || 'unknown';
+  if (raw === '::1' || raw === '::ffff:127.0.0.1') {
+    raw = '127.0.0.1';
   }
-  return request.headers.get('x-real-ip') || 'unknown';
+  return raw;
 }

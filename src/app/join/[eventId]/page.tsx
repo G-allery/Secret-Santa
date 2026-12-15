@@ -5,6 +5,7 @@ import { resolveEventRow } from '@/lib/auth';
 import { LOCALE_COOKIE_NAME, normalizeLocale } from '@/lib/i18n';
 import { formatEventDateTime } from '@/lib/timezone';
 import { getRequestBaseUrl } from '@/lib/site-url';
+import { isDeviceAlreadyRegistered } from '@/lib/services/participants';
 import type { EventRecord } from '@/lib/services/events';
 import { PublicJoinClient } from '@/components/PublicJoinClient';
 
@@ -74,6 +75,8 @@ export default async function JoinEventPage(context: {
 
   const cookieStore = await cookies();
   const locale = normalizeLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
+  const regCookie = cookieStore.get(`ss_reg_${event.id}`)?.value || null;
+  const initialDeviceLocked = await isDeviceAlreadyRegistered(event.id, regCookie, null);
 
   const isRegistrationOpen =
     event.registration_open &&
@@ -84,6 +87,7 @@ export default async function JoinEventPage(context: {
   return (
     <PublicJoinClient
       locale={locale}
+      initialDeviceLocked={initialDeviceLocked}
       event={{
         id: event.id,
         slug: event.slug,

@@ -110,6 +110,7 @@ test('Multi-event Secret Santa end-to-end acceptance suite', async (suite) => {
       firstName: 'Mark',
       lastName: 'Samer',
       clientFingerprint: 'fp-mark-a',
+      deviceSignature: 'sig-device-1',
       source: 'self_registered',
     });
     assert.equal(rA1.status, 'created');
@@ -119,6 +120,7 @@ test('Multi-event Secret Santa end-to-end acceptance suite', async (suite) => {
       firstName: 'Mark',
       lastName: 'Samer',
       clientFingerprint: 'fp-mark-b',
+      deviceSignature: 'sig-device-1-event-b',
       source: 'self_registered',
     });
     assert.equal(rB1.status, 'created');
@@ -136,23 +138,36 @@ test('Multi-event Secret Santa end-to-end acceptance suite', async (suite) => {
     });
     assert.equal(dupDevice.status, 'already_registered_device');
 
-    // Different browser with same name triggers clarification prompt
+    // Second different browser on the SAME device (no cookie, different name, same deviceSignature) is also blocked!
+    const secondBrowserSameDevice = await registerEventParticipant({
+      eventId: eventA.id,
+      firstName: 'Another',
+      lastName: 'Name',
+      clientFingerprint: 'fp-second-browser',
+      deviceSignature: 'sig-device-1',
+      source: 'self_registered',
+    });
+    assert.equal(secondBrowserSameDevice.status, 'already_registered_device');
+
+    // Different device with same name triggers clarification prompt
     const dupName = await registerEventParticipant({
       eventId: eventA.id,
       firstName: 'Mark',
       lastName: 'Samer',
       clientFingerprint: 'fp-mark-other',
+      deviceSignature: 'sig-device-2',
       source: 'self_registered',
     });
     assert.equal(dupName.status, 'duplicate_needs_clarification');
 
-    // Confirming with clarification note creates flagged participant
+    // Confirming with clarification note on that different device creates flagged participant
     const confirmedDup = await registerEventParticipant({
       eventId: eventA.id,
       firstName: 'Mark',
       lastName: 'Samer',
       clarificationNote: 'Junior',
       confirmDuplicate: true,
+      deviceSignature: 'sig-device-2',
       source: 'self_registered',
     });
     assert.equal(confirmedDup.status, 'created');

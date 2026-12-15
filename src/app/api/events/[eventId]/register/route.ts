@@ -3,14 +3,16 @@ import { cookies } from 'next/headers';
 import { resolveEventRow } from '@/lib/auth';
 import { generateSecureToken } from '@/lib/crypto';
 import { extractRequestIp } from '@/lib/audit';
-import { registerEventParticipant } from '@/lib/services/participants';
+import { computeServerDeviceSignature } from '@/lib/device-signature';
+import { isDeviceAlreadyRegistered, registerEventParticipant } from '@/lib/services/participants';
 import type { EventRecord } from '@/lib/services/events';
 
 /**
  * Public event summary for registration page — NEVER exposes participant lists or assignments.
+ * Also reports whether this device has already registered for this event.
  */
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ eventId: string }> }
 ) {
   const { eventId: idOrSlug } = await context.params;
@@ -19,7 +21,23 @@ export async function GET(
     return NextResponse.json({ error: 'EVENT_NOT_FOUND' }, { status: 404 });
   }
 
+  const cookieStore = await cookies();
+  const regCookieName = `ss_reg_${event.id}`;
+  const existingFingerprint = cookieStore.get(regCookieName)?.value || null;
+
+  const { searchParams } = new URL(request.url);
+  const screen = searchParams.get('screen') || undefined;
+  const timezone = searchParams.get('tz') || undefined;
+  const deviceSignature = computeServerDeviceSignature(event.id, request, { screen, timezone });
+
+  const alreadyRegisteredDevice = await isDeviceAlreadyRegistered(
+    event.id,
+    existingFingerprint,
+    deviceSignature
+  );
+
   return NextResponse.json({
+    already_registered_device: alreadyRegisteredDevice,
     event: {
       id: event.id,
       slug: event.slug,
@@ -67,13 +85,28 @@ export async function POST(
     const existingFingerprint = cookieStore.get(regCookieName)?.value || null;
     const nextFingerprint = existingFingerprint || generateSecureToken(16);
 
+    const deviceTraits =
+      body.deviceTraits && typeof body.deviceTraits === 'object'
+        ? {
+            screen:
+              typeof body.deviceTraits.screen === 'string' ? body.deviceTraits.screen : undefined,
+            timezone:
+              typeof body.deviceTraits.timezone === 'string'
+                ? body.deviceTraits.timezone
+                : undefined,
+          }
+        : undefined;
+
+    const deviceSignature = computeServerDeviceSignature(event.id, request, deviceTraits);
+
     const result = await registerEventParticipant({
       eventId: event.id,
       firstName,
       lastName,
       clarificationNote,
       confirmDuplicate,
-      clientFingerprint: confirmDuplicate ? null : existingFingerprint,
+      clientFingerprint: existingFingerprint,
+      deviceSignature,
       source: 'self_registered',
       ipAddress: extractRequestIp(request),
     });
@@ -107,6 +140,7 @@ export async function POST(
     res.cookies.set(regCookieName, nextFingerprint, {
       httpOnly: true,
       sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
       path: '/',
       maxAge: 60 * 60 * 24 * 60,
     });

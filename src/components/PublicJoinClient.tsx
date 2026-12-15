@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { AlertCircle, Calendar, CheckCircle2, Gift, Lock, Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertCircle, Calendar, CheckCircle2, Gift, Lock, ShieldAlert, Sparkles } from 'lucide-react';
 import type { Locale } from '@/lib/i18n';
 import { useT } from './I18nProvider';
 import { formatEventDateTime } from '@/lib/timezone';
@@ -20,12 +20,23 @@ interface PublicEventInfo {
   registration_open: boolean;
 }
 
+function getClientDeviceTraits() {
+  if (typeof window === 'undefined') return undefined;
+  const w = window.screen?.width || 0;
+  const h = window.screen?.height || 0;
+  const screen = w && h ? `${Math.min(w, h)}x${Math.max(w, h)}` : '';
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  return { screen, timezone };
+}
+
 export function PublicJoinClient({
   locale,
   event,
+  initialDeviceLocked = false,
 }: {
   locale: Locale;
   event: PublicEventInfo;
+  initialDeviceLocked?: boolean;
 }) {
   const t = useT();
   const [firstName, setFirstName] = useState('');
@@ -35,6 +46,50 @@ export function PublicJoinClient({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [registeredName, setRegisteredName] = useState<string | null>(null);
+  const [deviceLocked, setDeviceLocked] = useState(initialDeviceLocked);
+  const [checkingDevice, setCheckingDevice] = useState(!initialDeviceLocked);
+
+  useEffect(() => {
+    if (initialDeviceLocked) {
+      setCheckingDevice(false);
+      return;
+    }
+
+    let cancelled = false;
+    const storageKey = `ss_joined_${event.id}`;
+    try {
+      if (window.localStorage.getItem(storageKey) === '1') {
+        setDeviceLocked(true);
+        setCheckingDevice(false);
+        return;
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+
+    const traits = getClientDeviceTraits();
+    const qs = new URLSearchParams();
+    if (traits?.screen) qs.set('screen', traits.screen);
+    if (traits?.timezone) qs.set('tz', traits.timezone);
+
+    fetch(`/api/events/${event.id}/register?${qs.toString()}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled && data?.already_registered_device) {
+          setDeviceLocked(true);
+        }
+      })
+      .catch(() => {
+        // Ignore transient network check errors
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingDevice(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [event.id, initialDeviceLocked]);
 
   async function submitRegistration(confirmDuplicate: boolean) {
     setErrorMsg(null);
@@ -48,16 +103,22 @@ export function PublicJoinClient({
           lastName,
           clarificationNote: clarificationNote || null,
           confirmDuplicate,
+          deviceTraits: getClientDeviceTraits(),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (data.error === 'DUPLICATE_NAME') {
-          setNeedsDuplicateConfirm(true);
+        if (data.error === 'ALREADY_REGISTERED_DEVICE') {
+          setDeviceLocked(true);
+          try {
+            window.localStorage.setItem(`ss_joined_${event.id}`, '1');
+          } catch {
+            // ignore
+          }
           return;
         }
-        if (data.error === 'ALREADY_REGISTERED_DEVICE') {
-          setErrorMsg(t('reg.alreadyRegisteredDevice'));
+        if (data.error === 'DUPLICATE_NAME') {
+          setNeedsDuplicateConfirm(true);
           return;
         }
         if (data.error === 'REGISTRATION_CLOSED') {
@@ -68,6 +129,11 @@ export function PublicJoinClient({
         return;
       }
 
+      try {
+        window.localStorage.setItem(`ss_joined_${event.id}`, '1');
+      } catch {
+        // ignore
+      }
       setRegisteredName(data.participant?.display_name || `${firstName} ${lastName}`);
     } finally {
       setSubmitting(false);
@@ -134,6 +200,18 @@ export function PublicJoinClient({
                 {t('reg.successBody')}
               </p>
             </div>
+          ) : deviceLocked ? (
+            <div
+              role="alert"
+              className="p-5 rounded-2xl bg-red-50 border-2 border-red-500 text-center space-y-3 ss-animate-in"
+            >
+              <div className="w-12 h-12 rounded-full bg-red-100 text-red-700 mx-auto flex items-center justify-center">
+                <ShieldAlert className="w-7 h-7" />
+              </div>
+              <p className="text-sm sm:text-base font-bold text-red-700 leading-relaxed">
+                {t('reg.alreadyRegisteredDevice')}
+              </p>
+            </div>
           ) : !event.registration_open ? (
             <div className="text-center space-y-2.5 py-4">
               <div className="w-12 h-12 rounded-full bg-red-100 text-[#B91C1C] mx-auto flex items-center justify-center">
@@ -143,6 +221,10 @@ export function PublicJoinClient({
               <p className="text-sm text-[#1E2420]/75 leading-relaxed">
                 {t('reg.closedBody')}
               </p>
+            </div>
+          ) : checkingDevice ? (
+            <div className="py-8 text-center text-sm text-[#1E2420]/70 font-medium">
+              {t('common.loading')}
             </div>
           ) : (
             <form

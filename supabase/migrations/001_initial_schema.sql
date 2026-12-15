@@ -87,12 +87,14 @@ CREATE TABLE IF NOT EXISTS event_participants (
   source TEXT NOT NULL DEFAULT 'self_registered'
     CHECK (source IN ('self_registered', 'admin_added')),
   client_fingerprint TEXT,
+  device_signature TEXT,
   registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_event_participants_event_id ON event_participants(event_id);
 CREATE INDEX IF NOT EXISTS idx_event_participants_norm ON event_participants(event_id, normalized_name);
+CREATE INDEX IF NOT EXISTS idx_event_participants_device_sig ON event_participants(event_id, device_signature);
 
 -- 7. Draw Runs (Initial draw and redraw history per event)
 CREATE TABLE IF NOT EXISTS draw_runs (

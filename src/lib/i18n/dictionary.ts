@@ -519,8 +519,8 @@ export const TRANSLATION_DICTIONARY = {
     category: 'registration',
   },
   'reg.alreadyRegisteredDevice': {
-    ar: 'يبدو إنك سجّلت بالفعل من نفس المتصفح. لو في مشكلة تواصل مع منظم الفعالية.',
-    en: 'You already registered from this browser. Contact the organizer if you need changes.',
+    ar: 'تم التسجيل من هذا الجهاز بالفعل! مسموح بمشارك واحد فقط لكل جهاز ولا يمكن إدخال اسم آخر. من فضلك تواصل مع أحد المشرفين (Admin).',
+    en: 'This device has already registered! Only one participant per device is allowed and you cannot enter another name. Please contact an administrator.',
     approved: false,
     category: 'registration',
   },
