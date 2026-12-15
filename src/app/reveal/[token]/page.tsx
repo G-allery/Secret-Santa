@@ -12,9 +12,8 @@ export async function generateMetadata(context: {
   const baseUrl = await getRequestBaseUrl();
   const pageUrl = `${baseUrl}/reveal/${encodeURIComponent(token)}`;
   const ogImageUrl = `${baseUrl}/og/play/card.png`;
-  const title = '🎁 دعوتك السرية لسيكرت سانتا جاهزة! | Your Secret Santa Invite';
-  const description =
-    'افتح رابط دعوتك الخاص لما تكون لوحدك عشان تعرف هتجيب هدية لمين 🎄 | Open your private one-time invite when nobody is looking to reveal your match!';
+  const title = 'دعوتك السرية وصلت، ده وقت Secret Santa 🎅🏻🫰🏻';
+  const description = 'خش افتح اللينك الخاص بيك لوحدك وشوف هتجيب هدية لمين 🎁❤️';
 
   return {
     title,

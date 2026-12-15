@@ -30,10 +30,8 @@ export async function generateMetadata(context: {
     };
   }
 
-  const dateText = formatEventDateTime(event.exchange_at, event.timezone, 'ar');
-  const budgetText = event.gift_budget ? ` | الميزانية: ${event.gift_budget} ${event.currency}` : '';
-  const title = `🎄 انضم لفعالية ${event.name} — سيكرت سانتا | Join ${event.name}`;
-  const description = `سجّل اسمك دلوقتي في تبادل هدايا ${event.name}! الموعد: ${dateText}${budgetText} 🎁 Register now to join the Secret Santa gift exchange!`;
+  const title = `السنة الجديدة قربت، فا ده وقت Secret Santa 🎅🏻🫰🏻`;
+  const description = `اللي حابب يدخل ويلعب في ${event.name} يخش يكتب اسمه هنا ❤️`;
 
   return {
     title,

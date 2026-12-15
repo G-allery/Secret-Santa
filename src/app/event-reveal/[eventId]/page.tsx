@@ -33,11 +33,11 @@ export async function generateMetadata(context: {
   const isRevealed =
     (event.status === 'revealed' || event.status === 'completed') && event.revealed_at !== null;
   const title = isRevealed
-    ? `✨ الكشف العام لنتائج ${event.name} — سيكرت سانتا! | ${event.name} Reveal`
-    : `⏳ العد التنازلي لكشف ${event.name} — سيكرت سانتا | ${event.name} Countdown`;
+    ? `أخيراً وقت الحقيقة جه في Secret Santa! 🎅🏻✨`
+    : `العد التنازلي شغال.. قربنا نعرف أسرار Secret Santa 🎅🏻⏳`;
   const description = isRevealed
-    ? `القائمة الكاملة لتبادل هدايا ${event.name} اتفتحت! شوف مين جاب هدية لمين 🎁🎄 The full Secret Santa gift list is now unlocked!`
-    : `استعدوا! نتائج تبادل هدايا ${event.name} هتظهر تلقائياً بعد انتهاء العد التنازلي 🎅 Countdown to the Grand Secret Santa Reveal!`;
+    ? `اللي حابب يشوف مين كان بيهادي مين في ${event.name} يخش هنا ❤️`
+    : `القائمة الكاملة لـ ${event.name} هتظهر هنا تلقائياً بعد انتهاء الوقت ❤️`;
 
   return {
     title,

@@ -26,7 +26,7 @@ export function CopyButton({
       text.startsWith('/') && typeof window !== 'undefined'
         ? `${window.location.origin}${text}`
         : text;
-    const fullText = sharePrefix ? `${sharePrefix}\n${url}` : url;
+    const fullText = sharePrefix ? `${sharePrefix}\n\n${url}` : url;
     try {
       await navigator.clipboard.writeText(fullText);
       setCopied(true);

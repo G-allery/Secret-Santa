@@ -490,8 +490,8 @@ export function EventDashboardClient({
               label={t('event.registrationLink', locale)}
               sharePrefix={
                 locale === 'ar'
-                  ? `🎄 انضم لفعالية "${ev.name}" في سيكرت سانتا! سجّل اسمك هنا:`
-                  : `🎄 Join "${ev.name}" Secret Santa! Register your name here:`
+                  ? `السنة الجديدة قربت، فا ده وقت Secret Santa 🎅🏻🫰🏻\n\nاللي حابب يدخل ويلعب في ${ev.name} يخش يكتب اسمه هنا ❤️`
+                  : `New Year is around the corner — it's Secret Santa time! 🎅🏻🫰🏻\n\nWant to join ${ev.name} and play? Enter your name here ❤️`
               }
             />
             <Link
@@ -631,8 +631,8 @@ export function EventDashboardClient({
                   locale={locale}
                   sharePrefix={
                     locale === 'ar'
-                      ? `🎄 انضم لفعالية "${ev.name}" في سيكرت سانتا! سجّل اسمك هنا:`
-                      : `🎄 Join "${ev.name}" Secret Santa! Register your name here:`
+                      ? `السنة الجديدة قربت، فا ده وقت Secret Santa 🎅🏻🫰🏻\n\nاللي حابب يدخل ويلعب في ${ev.name} يخش يكتب اسمه هنا ❤️`
+                      : `New Year is around the corner — it's Secret Santa time! 🎅🏻🫰🏻\n\nWant to join ${ev.name} and play? Enter your name here ❤️`
                   }
                 />
                 <CopyButton
@@ -641,8 +641,8 @@ export function EventDashboardClient({
                   label={t('event.publicRevealLink', locale)}
                   sharePrefix={
                     locale === 'ar'
-                      ? `✨ رابط الكشف العام لفعالية "${ev.name}" — سيكرت سانتا:`
-                      : `✨ Public Reveal Link for "${ev.name}" Secret Santa:`
+                      ? `أخيراً وقت الحقيقة جه في Secret Santa! 🎅🏻✨\n\nاللي حابب يشوف مين كان بيهادي مين في ${ev.name} يخش هنا ❤️`
+                      : `Reveal time is here for Secret Santa! 🎅🏻✨\n\nSee who gifted whom in ${ev.name} here ❤️`
                   }
                 />
                 {!isLockedAfterReveal && ev.status !== 'drawn' && (
@@ -1044,8 +1044,8 @@ export function EventDashboardClient({
                           locale={locale}
                           sharePrefix={
                             locale === 'ar'
-                              ? `🎁 أهلاً يا ${p.display_name}! دعوتك السرية لسيكرت سانتا (${ev.name}) جاهزة — افتحها لوحدك:`
-                              : `🎁 Hi ${p.display_name}! Your private Secret Santa invite for "${ev.name}" is ready (open privately):`
+                              ? `أهلاً يا ${p.display_name}! السحب خلص ووقتك جه في Secret Santa 🎅🏻🫰🏻\n\nخش افتح دعوتك الخاصة لوحدك من هنا وشوف هتجيب هدية لمين 🎁❤️`
+                              : `Hey ${p.display_name}! The draw is done — it's your Secret Santa moment 🎅🏻🫰🏻\n\nOpen your private invite alone here to see who you're gifting 🎁❤️`
                           }
                         />
                       ) : !isLockedAfterReveal ? (

@@ -37,13 +37,16 @@ export async function generateMetadata(): Promise<Metadata> {
   const baseUrl = await getRequestBaseUrl();
   const ogImageUrl = `${baseUrl}/og/home/card.png`;
 
+  const ogTitle = 'السنة الجديدة قربت، فا ده وقت Secret Santa 🎅🏻🫰🏻';
+  const ogDescription = 'اللي حابب يدخل ويلعب يخش يكتب اسمه هنا ❤️';
+
   return {
     metadataBase: new URL(baseUrl),
     title,
     description,
     openGraph: {
-      title,
-      description,
+      title: ogTitle,
+      description: ogDescription,
       url: baseUrl,
       siteName: 'Secret Santa',
       type: 'website',
@@ -54,14 +57,14 @@ export async function generateMetadata(): Promise<Metadata> {
           width: 1200,
           height: 630,
           type: 'image/png',
-          alt: title,
+          alt: ogTitle,
         },
       ],
     },
     twitter: {
       card: 'summary_large_image',
-      title,
-      description,
+      title: ogTitle,
+      description: ogDescription,
       images: [ogImageUrl],
     },
   };
