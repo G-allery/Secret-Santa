@@ -1,0 +1,121 @@
+import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import { notFound } from 'next/navigation';
+import { ensureDbReady } from '@/lib/db/init';
+import { getCurrentUser, resolveEventRow } from '@/lib/auth';
+import { processDueReveals } from '@/lib/reveal-scheduler';
+import { LOCALE_COOKIE_NAME, normalizeLocale } from '@/lib/i18n';
+import type { EventRecord } from '@/lib/services/events';
+import { PublicRevealClient } from '@/components/PublicRevealClient';
+
+export async function generateMetadata(context: {
+  params: Promise<{ eventId: string }>;
+}): Promise<Metadata> {
+  const { eventId: idOrSlug } = await context.params;
+  const event = await resolveEventRow<EventRecord>(idOrSlug);
+  if (!event) {
+    return { title: 'Secret Santa — Public Reveal' };
+  }
+
+  const isRevealed =
+    (event.status === 'revealed' || event.status === 'completed') && event.revealed_at !== null;
+  const title = isRevealed
+    ? `✨ الكشف العام لنتائج ${event.name} — سيكرت سانتا! | ${event.name} Reveal`
+    : `⏳ العد التنازلي لكشف ${event.name} — سيكرت سانتا | ${event.name} Countdown`;
+  const description = isRevealed
+    ? `القائمة الكاملة لتبادل هدايا ${event.name} اتفتحت! شوف مين جاب هدية لمين 🎁🎄 The full Secret Santa gift list is now unlocked!`
+    : `استعدوا! نتائج تبادل هدايا ${event.name} هتظهر تلقائياً بعد انتهاء العد التنازلي 🎅 Countdown to the Grand Secret Santa Reveal!`;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+    },
+  };
+}
+
+export default async function PublicRevealPage(context: {
+  params: Promise<{ eventId: string }>;
+}) {
+  const { eventId: idOrSlug } = await context.params;
+  const resolved = await resolveEventRow<EventRecord>(idOrSlug);
+  if (!resolved) {
+    notFound();
+  }
+
+  await processDueReveals(resolved.id);
+
+  const db = await ensureDbReady();
+  const evRes = await db.query<EventRecord>(`SELECT * FROM events WHERE id = $1 LIMIT 1`, [
+    resolved.id,
+  ]);
+  const event = evRes.rows[0];
+  if (!event) notFound();
+
+  const cookieStore = await cookies();
+  const locale = normalizeLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
+
+  const isRevealed =
+    (event.status === 'revealed' || event.status === 'completed') && event.revealed_at !== null;
+
+  // Check if current logged-in user is authorized admin/owner for early force-reveal button
+  let canForceReveal = false;
+  if (!isRevealed) {
+    const user = await getCurrentUser();
+    if (user) {
+      if (user.role === 'global_owner') {
+        canForceReveal = true;
+      } else {
+        const adm = await db.query<{ id: string }>(
+          `SELECT id FROM event_admins WHERE event_id = $1 AND user_id = $2 LIMIT 1`,
+          [event.id, user.id]
+        );
+        canForceReveal = adm.rows.length > 0;
+      }
+    }
+  }
+
+  let assignments: Array<{ giver: string; recipient: string }> = [];
+  if (isRevealed) {
+    const pairsRes = await db.query<{ giver: string; recipient: string }>(
+      `SELECT g.display_name AS giver, r.display_name AS recipient
+       FROM assignments a
+       JOIN draw_runs dr ON dr.id = a.draw_run_id
+       JOIN event_participants g ON g.id = a.giver_participant_id
+       JOIN event_participants r ON r.id = a.recipient_participant_id
+       WHERE a.event_id = $1 AND dr.status = 'active'
+       ORDER BY g.display_name ASC`,
+      [event.id]
+    );
+    assignments = pairsRes.rows;
+  }
+
+  return (
+    <PublicRevealClient
+      locale={locale}
+      revealed={isRevealed}
+      canForceReveal={canForceReveal}
+      event={{
+        id: event.id,
+        slug: event.slug,
+        name: event.name,
+        description: event.description,
+        exchange_at: event.exchange_at,
+        reveal_at: event.reveal_at,
+        timezone: event.timezone,
+        status: event.status,
+        gift_budget: event.gift_budget,
+        currency: event.currency,
+      }}
+      assignments={assignments}
+    />
+  );
+}

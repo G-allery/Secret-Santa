@@ -1,0 +1,74 @@
+import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import { notFound } from 'next/navigation';
+import { resolveEventRow } from '@/lib/auth';
+import { LOCALE_COOKIE_NAME, normalizeLocale } from '@/lib/i18n';
+import { formatEventDateTime } from '@/lib/timezone';
+import type { EventRecord } from '@/lib/services/events';
+import { PublicJoinClient } from '@/components/PublicJoinClient';
+
+export async function generateMetadata(context: {
+  params: Promise<{ eventId: string }>;
+}): Promise<Metadata> {
+  const { eventId: idOrSlug } = await context.params;
+  const event = await resolveEventRow<EventRecord>(idOrSlug);
+  if (!event) {
+    return { title: 'Secret Santa — Join Event' };
+  }
+
+  const dateText = formatEventDateTime(event.exchange_at, event.timezone, 'ar');
+  const budgetText = event.gift_budget ? ` | الميزانية: ${event.gift_budget} ${event.currency}` : '';
+  const title = `🎄 انضم لفعالية ${event.name} — سيكرت سانتا | Join ${event.name}`;
+  const description = `سجّل اسمك دلوقتي في تبادل هدايا ${event.name}! الموعد: ${dateText}${budgetText} 🎁 Register now to join the Secret Santa gift exchange!`;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+    },
+  };
+}
+
+export default async function JoinEventPage(context: {
+  params: Promise<{ eventId: string }>;
+}) {
+  const { eventId: idOrSlug } = await context.params;
+  const event = await resolveEventRow<EventRecord>(idOrSlug);
+  if (!event) {
+    notFound();
+  }
+
+  const cookieStore = await cookies();
+  const locale = normalizeLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
+
+  const isRegistrationOpen =
+    event.registration_open &&
+    event.status !== 'drawn' &&
+    event.status !== 'revealed' &&
+    event.status !== 'completed';
+
+  return (
+    <PublicJoinClient
+      locale={locale}
+      event={{
+        id: event.id,
+        slug: event.slug,
+        name: event.name,
+        description: event.description,
+        exchange_at: event.exchange_at,
+        timezone: event.timezone,
+        gift_budget: event.gift_budget,
+        currency: event.currency,
+        registration_open: isRegistrationOpen,
+      }}
+    />
+  );
+}
