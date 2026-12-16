@@ -257,6 +257,23 @@ export function PrivateInviteClient({
 
               <PineDivider />
 
+              {state.state === 'ready' && state.notifications && state.notifications.length > 0 && (
+                <div className="space-y-2">
+                  {state.notifications.map((n, i) => (
+                    <div
+                      key={`${n.type}-${i}`}
+                      className={`p-3 rounded-xl border text-xs sm:text-sm font-semibold ${
+                        n.type === 'assignment_changed'
+                          ? 'bg-amber-50 border-amber-300 text-amber-950'
+                          : 'bg-emerald-50 border-emerald-300 text-[#14532D]'
+                      }`}
+                    >
+                      {locale === 'ar' ? n.messageAr : n.messageEn}
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {state.state === 'ready' ? (
                 !rulesAccepted ? (
                   <div className="space-y-4 ss-animate-in">
@@ -326,11 +343,10 @@ export function PrivateInviteClient({
                     onTouchEnd={() => setIsPeeking(false)}
                     onTouchCancel={() => setIsPeeking(false)}
                     style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}
-                    className={`relative rounded-2xl p-6 text-center space-y-2 border-2 shadow-xl ss-protected-secret ss-no-print overflow-hidden cursor-pointer select-none ${
-                      !isPeeking
+                    className={`relative rounded-2xl p-6 text-center space-y-2 border-2 shadow-xl ss-protected-secret ss-no-print overflow-hidden cursor-pointer select-none ${!isPeeking
                         ? 'bg-[#0B2E1A] text-white border-[#FDE68A]/50'
                         : 'bg-gradient-to-br from-[#991B1B] via-[#B91C1C] to-[#14532D] text-white border-[#FDE68A]/80'
-                    }`}
+                      }`}
                   >
                     {!isPeeking ? (
                       <div className="w-full py-5 flex flex-col items-center justify-center gap-2 text-[#FFFDF9] pointer-events-none select-none">

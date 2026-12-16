@@ -178,4 +178,18 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   window_start TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   blocked_until TIMESTAMPTZ
 );
+
+CREATE TABLE IF NOT EXISTS participant_notifications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  event_participant_id UUID NOT NULL REFERENCES event_participants(id) ON DELETE CASCADE,
+  type TEXT NOT NULL CHECK (type IN ('assignment_changed', 'assignment_ready')),
+  message_ar TEXT NOT NULL,
+  message_en TEXT NOT NULL,
+  read_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_participant_notifications_participant
+  ON participant_notifications(event_id, event_participant_id, created_at DESC);
 `;

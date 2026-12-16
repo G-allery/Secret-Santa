@@ -40,6 +40,11 @@ export type InvitationViewState =
         id: string;
         displayName: string;
       };
+      notifications?: Array<{
+        type: 'assignment_changed' | 'assignment_ready';
+        messageAr: string;
+        messageEn: string;
+      }>;
     }
   | {
       state: 'redeemed_same_session';
@@ -134,6 +139,19 @@ export async function getInvitationStateByToken(
     return { state: 'already_redeemed', eventName: row.event_name };
   }
 
+  const notifRes = await db.query<{
+    type: 'assignment_changed' | 'assignment_ready';
+    message_ar: string;
+    message_en: string;
+  }>(
+    `SELECT type, message_ar, message_en
+     FROM participant_notifications
+     WHERE event_id = $1 AND event_participant_id = $2 AND read_at IS NULL
+     ORDER BY created_at DESC
+     LIMIT 3`,
+    [row.event_id, row.event_participant_id]
+  );
+
   return {
     state: 'ready',
     event: eventSummary,
@@ -141,6 +159,11 @@ export async function getInvitationStateByToken(
       id: row.event_participant_id,
       displayName: row.participant_name,
     },
+    notifications: notifRes.rows.map((n) => ({
+      type: n.type,
+      messageAr: n.message_ar,
+      messageEn: n.message_en,
+    })),
   };
 }
 
@@ -210,6 +233,13 @@ export async function redeemInvitationByToken(rawToken: string): Promise<RedeemI
            encrypted_token = NULL
        WHERE id = $1`,
       [row.id, sessionTokenHash]
+    );
+
+    await tx.query(
+      `UPDATE participant_notifications
+       SET read_at = NOW()
+       WHERE event_id = $1 AND event_participant_id = $2 AND read_at IS NULL`,
+      [row.event_id, row.event_participant_id]
     );
 
     const matchRes = await tx.query<{ recipient_name: string }>(

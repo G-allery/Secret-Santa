@@ -155,6 +155,25 @@ export function EventDashboardClient({
   const [forceRevealLoading, setForceRevealLoading] = useState(false);
   const [forceRevealError, setForceRevealError] = useState<string | null>(null);
 
+  // Add Participant After Draw modal state
+  const [showAddAfterModal, setShowAddAfterModal] = useState(false);
+  const [addAfterStep, setAddAfterStep] = useState<'form' | 'confirm' | 'success'>('form');
+  const [afterFirstName, setAfterFirstName] = useState('');
+  const [afterLastName, setAfterLastName] = useState('');
+  const [afterNote, setAfterNote] = useState('');
+  const [switchParticipantId, setSwitchParticipantId] = useState('');
+  const [addAfterLoading, setAddAfterLoading] = useState(false);
+  const [addAfterError, setAddAfterError] = useState<string | null>(null);
+  const [addAfterResult, setAddAfterResult] = useState<{
+    participantCount: number;
+    notifications: Array<{
+      participantId: string;
+      displayName: string;
+      type: 'assignment_changed' | 'assignment_ready';
+      invitePath: string;
+    }>;
+  } | null>(null);
+
   const reload = useCallback(async () => {
     const res = await fetch(`/api/events/${eventIdOrSlug}`);
     if (res.ok) {
@@ -456,6 +475,57 @@ export function EventDashboardClient({
       await reload();
     } finally {
       setForceRevealLoading(false);
+    }
+  }
+
+  function openAddAfterModal() {
+    setShowAddAfterModal(true);
+    setAddAfterStep('form');
+    setAfterFirstName('');
+    setAfterLastName('');
+    setAfterNote('');
+    setSwitchParticipantId('');
+    setAddAfterError(null);
+    setAddAfterResult(null);
+  }
+
+  function closeAddAfterModal() {
+    setShowAddAfterModal(false);
+    setAddAfterError(null);
+  }
+
+  async function handleConfirmAddAfterDraw() {
+    setAddAfterError(null);
+    setAddAfterLoading(true);
+    try {
+      const res = await fetch(`/api/events/${ev.id}/add-after-draw`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          switchParticipantId,
+          firstName: afterFirstName,
+          lastName: afterLastName,
+          clarificationNote: afterNote || null,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (body.error === 'PARTICIPANT_ALREADY_EXISTS') {
+          setAddAfterError(t('draw.addAfterAlreadyExists', locale));
+        } else if (body.error === 'DRAW_LOCKED_AFTER_REVEAL') {
+          setAddAfterError(t('draw.disabledAfterReveal', locale));
+        } else {
+          setAddAfterError(body.message || t('val.requiredFields', locale));
+        }
+        setAddAfterStep('form');
+        return;
+      }
+      setAddAfterResult(body.result);
+      setAddAfterStep('success');
+      setBannerMsg({ type: 'ok', text: t('draw.addAfterSuccess', locale) });
+      await reload();
+    } finally {
+      setAddAfterLoading(false);
     }
   }
 
@@ -791,10 +861,20 @@ export function EventDashboardClient({
           )}
 
           <div className="ss-card p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-bold text-[#10271D]">
                 {t('nav.participants', locale)} ({data.participants.length})
               </h2>
+              {data.activeDraw && !isLockedAfterReveal && (
+                <button
+                  type="button"
+                  onClick={openAddAfterModal}
+                  className="ss-btn-green px-3.5 text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <UserPlus className="w-4 h-4 text-[#FDE68A]" />
+                  <span>{t('draw.addAfterBtn', locale)}</span>
+                </button>
+              )}
             </div>
 
             {data.participants.length === 0 ? (
@@ -907,15 +987,26 @@ export function EventDashboardClient({
                     <span>{t('draw.generate', locale)}</span>
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    disabled={drawLoading || isLockedAfterReveal}
-                    onClick={() => setShowRedrawConfirm(true)}
-                    className="px-4 min-h-[44px] rounded-xl bg-amber-600 text-white font-semibold text-sm inline-flex items-center gap-2 hover:bg-amber-700 cursor-pointer disabled:opacity-50"
-                  >
-                    <RefreshCw className="w-4 h-4" />
-                    <span>{t('draw.redraw', locale)}</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={drawLoading || isLockedAfterReveal}
+                      onClick={openAddAfterModal}
+                      className="ss-btn-green px-4 text-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      <UserPlus className="w-4 h-4 text-[#FDE68A]" />
+                      <span>{t('draw.addAfterBtn', locale)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={drawLoading || isLockedAfterReveal}
+                      onClick={() => setShowRedrawConfirm(true)}
+                      className="px-4 min-h-[44px] rounded-xl bg-amber-600 text-white font-semibold text-sm inline-flex items-center gap-2 hover:bg-amber-700 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      <span>{t('draw.redraw', locale)}</span>
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -1478,6 +1569,232 @@ export function EventDashboardClient({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Participant After Draw Modal */}
+      {showAddAfterModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-[#14532D] text-base sm:text-lg">
+                <UserPlus className="w-5 h-5 text-[#B91C1C]" />
+                <span>{t('draw.addAfterBtn', locale)}</span>
+              </div>
+              <button type="button" onClick={closeAddAfterModal} className="p-1.5 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {addAfterStep === 'form' && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!afterFirstName.trim() || !afterLastName.trim() || !switchParticipantId) {
+                    setAddAfterError(t('val.requiredFields', locale));
+                    return;
+                  }
+                  setAddAfterError(null);
+                  setAddAfterStep('confirm');
+                }}
+                className="space-y-4"
+              >
+                <p className="text-xs sm:text-sm text-[#1E2420]/80 leading-relaxed">
+                  {t('draw.addAfterSubtitle', locale)}
+                </p>
+
+                {addAfterError && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm font-medium">
+                    {addAfterError}
+                  </div>
+                )}
+
+                <div className="space-y-2.5 p-3.5 rounded-xl bg-[#FBF7F0] border border-[#14532D]/15">
+                  <div className="text-xs font-bold text-[#14532D]">
+                    {t('draw.addAfterNewParticipant', locale)}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input
+                      type="text"
+                      required
+                      value={afterFirstName}
+                      onChange={(e) => setAfterFirstName(e.target.value)}
+                      placeholder={`${t('reg.firstName', locale)} *`}
+                      className="min-h-[44px] px-3 rounded-xl border border-[#14532D]/20 bg-white text-sm"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={afterLastName}
+                      onChange={(e) => setAfterLastName(e.target.value)}
+                      placeholder={`${t('reg.lastName', locale)} *`}
+                      className="min-h-[44px] px-3 rounded-xl border border-[#14532D]/20 bg-white text-sm"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    value={afterNote}
+                    onChange={(e) => setAfterNote(e.target.value)}
+                    placeholder={`${t('reg.clarificationNote', locale)} (${t('common.optional', locale)})`}
+                    className="w-full min-h-[42px] px-3 rounded-xl border border-[#14532D]/20 bg-white text-sm"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-xs font-bold text-[#14532D]">
+                    {t('draw.addAfterSelectExisting', locale)} *
+                  </div>
+                  <div className="max-h-52 overflow-y-auto divide-y divide-[#14532D]/10 border border-[#14532D]/15 rounded-xl">
+                    {data.participants
+                      .filter((p) => p.invitationStatus !== 'none')
+                      .map((p) => {
+                        const selected = switchParticipantId === p.id;
+                        return (
+                          <label
+                            key={p.id}
+                            className={`flex items-center justify-between gap-2 p-3 cursor-pointer text-sm transition-colors ${
+                              selected ? 'bg-[#14532D]/10 font-bold text-[#0B2E1A]' : 'hover:bg-[#FBF7F0]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <input
+                                type="radio"
+                                name="switchParticipant"
+                                value={p.id}
+                                checked={selected}
+                                onChange={() => setSwitchParticipantId(p.id)}
+                                className="w-4 h-4 accent-[#B91C1C]"
+                              />
+                              <span className="truncate">{p.display_name}</span>
+                            </div>
+                          </label>
+                        );
+                      })}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="submit"
+                    className="flex-1 ss-btn-primary text-sm cursor-pointer"
+                  >
+                    {t('common.confirm', locale)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeAddAfterModal}
+                    className="px-4 min-h-[44px] rounded-xl border border-[#14532D]/20 text-sm cursor-pointer"
+                  >
+                    {t('common.cancel', locale)}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {addAfterStep === 'confirm' && (
+              <div className="space-y-4 ss-animate-in">
+                <div className="p-4 rounded-xl bg-amber-50 border border-amber-300 space-y-2">
+                  <div className="flex items-center gap-2 font-bold text-amber-900 text-sm">
+                    <ShieldAlert className="w-5 h-5 shrink-0" />
+                    <span>{t('draw.addAfterBtn', locale)}</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-amber-950 leading-relaxed font-medium">
+                    {t('draw.addAfterConfirmMsg', locale)}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-[#FBF7F0] border border-[#14532D]/15 text-xs sm:text-sm space-y-1.5">
+                  <div>
+                    <span className="text-[#1E2420]/70">{t('draw.addAfterNewParticipant', locale)}: </span>
+                    <strong className="text-[#B91C1C]">
+                      {afterNote.trim()
+                        ? `${afterFirstName.trim()} ${afterLastName.trim()} (${afterNote.trim()})`
+                        : `${afterFirstName.trim()} ${afterLastName.trim()}`}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-[#1E2420]/70">{t('draw.addAfterSelectExisting', locale)}: </span>
+                    <strong className="text-[#14532D]">
+                      {participantNameById.get(switchParticipantId) || ''}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={addAfterLoading}
+                    onClick={handleConfirmAddAfterDraw}
+                    className="flex-1 ss-btn-primary text-sm cursor-pointer disabled:opacity-60"
+                  >
+                    {addAfterLoading ? t('common.loading', locale) : t('common.confirm', locale)}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={addAfterLoading}
+                    onClick={() => setAddAfterStep('form')}
+                    className="px-4 min-h-[44px] rounded-xl border border-[#14532D]/20 text-sm cursor-pointer"
+                  >
+                    {t('common.back', locale)}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {addAfterStep === 'success' && addAfterResult && (
+              <div className="space-y-4 ss-animate-in">
+                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-300 text-center space-y-1.5">
+                  <CheckCircle2 className="w-8 h-8 text-[#15803D] mx-auto" />
+                  <div className="font-bold text-sm sm:text-base text-[#0B2E1A]">
+                    {t('draw.addAfterSuccess', locale)}
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  {addAfterResult.notifications.map((n) => (
+                    <div
+                      key={n.participantId}
+                      className="p-3.5 rounded-xl bg-[#FBF7F0] border border-[#14532D]/15 space-y-2"
+                    >
+                      <div className="text-xs text-[#1E2420]/75">
+                        {n.type === 'assignment_changed'
+                          ? t('draw.addAfterNotifyChanged', locale)
+                          : t('draw.addAfterNotifyReady', locale)}
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="text-sm text-[#0B2E1A]">{n.displayName}</strong>
+                        <CopyButton
+                          text={n.invitePath}
+                          locale={locale}
+                          sharePrefix={
+                            locale === 'ar'
+                              ? `أهلاً يا ${n.displayName}! ${
+                                  n.type === 'assignment_changed'
+                                    ? 'تم تحديث دعوتك الخاصة في'
+                                    : 'دعوتك الخاصة جاهزة في'
+                                } Secret Santa 🎅🏻🫰🏻\n\nخش افتح اللينك لوحدك وشوف هتجيب هدية لمين 🎁❤️`
+                              : `Hey ${n.displayName}! ${
+                                  n.type === 'assignment_changed'
+                                    ? 'Your updated Secret Santa invite is ready'
+                                    : 'Your Secret Santa invite is ready'
+                                } 🎅🏻🫰🏻\n\nOpen your private link alone to see who you're gifting 🎁❤️`
+                          }
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={closeAddAfterModal}
+                  className="w-full ss-btn-green text-sm cursor-pointer"
+                >
+                  {t('common.close', locale)}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

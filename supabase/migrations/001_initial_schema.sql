@@ -87,14 +87,12 @@ CREATE TABLE IF NOT EXISTS event_participants (
   source TEXT NOT NULL DEFAULT 'self_registered'
     CHECK (source IN ('self_registered', 'admin_added')),
   client_fingerprint TEXT,
-  device_signature TEXT,
   registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_event_participants_event_id ON event_participants(event_id);
 CREATE INDEX IF NOT EXISTS idx_event_participants_norm ON event_participants(event_id, normalized_name);
-CREATE INDEX IF NOT EXISTS idx_event_participants_device_sig ON event_participants(event_id, device_signature);
 
 -- 7. Draw Runs (Initial draw and redraw history per event)
 CREATE TABLE IF NOT EXISTS draw_runs (
@@ -193,3 +191,18 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   window_start TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   blocked_until TIMESTAMPTZ
 );
+
+-- 14. Participant Notifications (Assignment change / readiness notices without revealing recipients)
+CREATE TABLE IF NOT EXISTS participant_notifications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  event_participant_id UUID NOT NULL REFERENCES event_participants(id) ON DELETE CASCADE,
+  type TEXT NOT NULL CHECK (type IN ('assignment_changed', 'assignment_ready')),
+  message_ar TEXT NOT NULL,
+  message_en TEXT NOT NULL,
+  read_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_participant_notifications_participant
+  ON participant_notifications(event_id, event_participant_id, created_at DESC);

@@ -10,7 +10,7 @@ import { ensureDbReady } from '../src/lib/db/init';
 import { hashPassword, verifyPassword, sha256Hex } from '../src/lib/crypto';
 import { createEvent, updateEvent, listEventsForUser } from '../src/lib/services/events';
 import { registerEventParticipant } from '../src/lib/services/participants';
-import { executeEventDraw, DrawServiceError } from '../src/lib/services/draws';
+import { executeEventDraw, addParticipantAfterDraw, DrawServiceError } from '../src/lib/services/draws';
 import {
   getInvitationStateByToken,
   redeemInvitationByToken,
@@ -486,5 +486,192 @@ test('Multi-event Secret Santa end-to-end acceptance suite', async (suite) => {
     const titleItem = merged.find((i) => i.key === 'app.title');
     assert.equal(titleItem?.ar, 'سانتا السعيد');
     assert.equal(titleItem?.approved, true);
+  });
+
+  await suite.test('21. Add participant after draw: splice logic, secrecy, notifications & edge cases', async () => {
+    const eventC = await createEvent(
+      {
+        name: 'Family Late Join',
+        exchangeDate: '2026-12-30',
+        exchangeTime: '20:00',
+        timezone: 'Africa/Cairo',
+        adminUserIds: [adminA.id],
+      },
+      owner
+    );
+
+    const p1 = await registerEventParticipant({
+      eventId: eventC.id,
+      firstName: 'P1',
+      lastName: 'One',
+      source: 'admin_added',
+      actorUserId: adminA.id,
+    });
+    const p2 = await registerEventParticipant({
+      eventId: eventC.id,
+      firstName: 'P2',
+      lastName: 'Two',
+      source: 'admin_added',
+      actorUserId: adminA.id,
+    });
+    const p3 = await registerEventParticipant({
+      eventId: eventC.id,
+      firstName: 'P3',
+      lastName: 'Three',
+      source: 'admin_added',
+      actorUserId: adminA.id,
+    });
+    if (p1.status !== 'created' || p2.status !== 'created' || p3.status !== 'created') {
+      throw new Error('Failed to create initial participants');
+    }
+
+    // Must fail before draw exists
+    await assert.rejects(
+      () =>
+        addParticipantAfterDraw({
+          eventId: eventC.id,
+          switchParticipantId: p1.participant.id,
+          firstName: 'Late',
+          lastName: 'Joiner',
+          actorUser: adminA,
+        }),
+      (err: unknown) => err instanceof DrawServiceError && err.code === 'NO_ACTIVE_DRAW'
+    );
+
+    // Run draw for Event C
+    const drawC = await executeEventDraw(eventC.id, adminA, 'initial');
+    assert.equal(drawC.participantCount, 3);
+
+    // Snapshot original assignments and tokens before adding C
+    const beforeAssignRes = await db.query<{
+      giver_participant_id: string;
+      recipient_participant_id: string;
+    }>(
+      `SELECT giver_participant_id, recipient_participant_id
+       FROM assignments WHERE draw_run_id = $1`,
+      [drawC.drawRunId]
+    );
+    const beforeMap = new Map(
+      beforeAssignRes.rows.map((r) => [r.giver_participant_id, r.recipient_participant_id])
+    );
+    const originalRecipientOfP1 = beforeMap.get(p1.participant.id)!;
+
+    const p1OldTokenRes = await db.query<{ id: string }>(
+      `SELECT id FROM invitation_tokens
+       WHERE draw_run_id = $1 AND event_participant_id = $2 AND revoked_at IS NULL`,
+      [drawC.drawRunId, p1.participant.id]
+    );
+    const p1OldTokenId = p1OldTokenRes.rows[0].id;
+
+    // Must fail if trying to add an existing participant in the same event
+    await assert.rejects(
+      () =>
+        addParticipantAfterDraw({
+          eventId: eventC.id,
+          switchParticipantId: p1.participant.id,
+          firstName: 'P2',
+          lastName: 'Two',
+          actorUser: adminA,
+        }),
+      (err: unknown) => err instanceof DrawServiceError && err.code === 'PARTICIPANT_ALREADY_EXISTS'
+    );
+
+    // Must fail if switchParticipantId belongs to a DIFFERENT event (Event A)
+    const eventAPart = await db.query<{ id: string }>(
+      `SELECT id FROM event_participants WHERE event_id = $1 LIMIT 1`,
+      [eventA.id]
+    );
+    await assert.rejects(
+      () =>
+        addParticipantAfterDraw({
+          eventId: eventC.id,
+          switchParticipantId: eventAPart.rows[0].id,
+          firstName: 'Late',
+          lastName: 'Joiner',
+          actorUser: adminA,
+        }),
+      (err: unknown) => err instanceof DrawServiceError && err.code === 'PARTICIPANT_NOT_FOUND'
+    );
+
+    // Ensure failed attempts rolled back cleanly (count still 3)
+    const countBefore = await db.query<{ cnt: number }>(
+      `SELECT COUNT(*)::int AS cnt FROM event_participants WHERE event_id = $1`,
+      [eventC.id]
+    );
+    assert.equal(countBefore.rows[0].cnt, 3);
+
+    // Perform valid Add Participant After Draw (C switches with P1)
+    const addRes = await addParticipantAfterDraw({
+      eventId: eventC.id,
+      switchParticipantId: p1.participant.id,
+      firstName: 'Carol',
+      lastName: 'Late',
+      actorUser: adminA,
+    });
+
+    assert.equal(addRes.participantCount, 4);
+    assert.equal(addRes.notifications.length, 2);
+    // Ensure NO recipient identity leaks in result JSON
+    assert.equal(JSON.stringify(addRes).includes(originalRecipientOfP1), false);
+
+    // Verify assignments: P1 -> C, C -> originalRecipientOfP1, P2 & P3 unchanged!
+    const afterAssignRes = await db.query<{
+      giver_participant_id: string;
+      recipient_participant_id: string;
+    }>(
+      `SELECT giver_participant_id, recipient_participant_id
+       FROM assignments WHERE draw_run_id = $1`,
+      [drawC.drawRunId]
+    );
+    assert.equal(afterAssignRes.rows.length, 4);
+    const afterMap = new Map(
+      afterAssignRes.rows.map((r) => [r.giver_participant_id, r.recipient_participant_id])
+    );
+    assert.equal(afterMap.get(p1.participant.id), addRes.newParticipant.id);
+    assert.equal(afterMap.get(addRes.newParticipant.id), originalRecipientOfP1);
+    assert.equal(afterMap.get(p2.participant.id), beforeMap.get(p2.participant.id));
+    assert.equal(afterMap.get(p3.participant.id), beforeMap.get(p3.participant.id));
+
+    // Verify bijection (everybody gives once, receives once, no self-gifts)
+    assert.equal(new Set(afterMap.values()).size, 4);
+    for (const [g, r] of afterMap.entries()) {
+      assert.notEqual(g, r);
+    }
+
+    // Verify P1's old token is revoked, and P1 + C have unread notifications while P2/P3 do not
+    const oldTokCheck = await db.query<{ revoked_at: string | null }>(
+      `SELECT revoked_at FROM invitation_tokens WHERE id = $1`,
+      [p1OldTokenId]
+    );
+    assert.ok(oldTokCheck.rows[0].revoked_at);
+
+    const notifsRes = await db.query<{ event_participant_id: string; type: string }>(
+      `SELECT event_participant_id, type FROM participant_notifications WHERE event_id = $1`,
+      [eventC.id]
+    );
+    assert.equal(notifsRes.rows.length, 2);
+    assert.ok(
+      notifsRes.rows.some(
+        (n) => n.event_participant_id === p1.participant.id && n.type === 'assignment_changed'
+      )
+    );
+    assert.ok(
+      notifsRes.rows.some(
+        (n) => n.event_participant_id === addRes.newParticipant.id && n.type === 'assignment_ready'
+      )
+    );
+
+    // Must fail on already revealed event (Event A)
+    await assert.rejects(
+      () =>
+        addParticipantAfterDraw({
+          eventId: eventA.id,
+          switchParticipantId: eventAPart.rows[0].id,
+          firstName: 'After',
+          lastName: 'Reveal',
+          actorUser: adminA,
+        }),
+      (err: unknown) => err instanceof DrawServiceError && err.code === 'DRAW_LOCKED_AFTER_REVEAL'
+    );
   });
 });
