@@ -285,14 +285,11 @@ test('Multi-event Secret Santa end-to-end acceptance suite', async (suite) => {
     const secondRedeem = await redeemInvitationByToken(rawToken);
     assert.equal(secondRedeem.status, 'already_redeemed');
 
-    // Same browser with bound cookie retains access on refresh
-    const sameBrowser = await getInvitationStateByToken(rawToken, (name) =>
+    // Re-entering on the SAME browser (even with bound cookie) is also blocked (strict one-time only)
+    const sameBrowserReentry = await getInvitationStateByToken(rawToken, (name) =>
       name === getParticipantSessionCookieName(eventA.id) ? redeemed.cookieValue : undefined
     );
-    assert.equal(sameBrowser.state, 'redeemed_same_session');
-    if (sameBrowser.state === 'redeemed_same_session') {
-      assert.equal(sameBrowser.recipient.displayName, redeemed.recipientName);
-    }
+    assert.equal(sameBrowserReentry.state, 'already_redeemed');
 
     // Admin issues replacement link without changing draw
     const { rawToken: replacementToken } = await issueReplacementInvitation(

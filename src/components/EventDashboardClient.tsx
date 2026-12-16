@@ -501,6 +501,11 @@ export function EventDashboardClient({
               <Eye className="w-4 h-4 text-[#B91C1C]" />
               <span>{t('nav.reveal', locale)}</span>
             </Link>
+            <CopyButton
+              text={`/event-reveal/${ev.slug}`}
+              locale={locale}
+              label={t('event.publicRevealLink', locale)}
+            />
             {!isLockedAfterReveal && (
               <button
                 type="button"

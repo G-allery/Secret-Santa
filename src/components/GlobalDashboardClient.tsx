@@ -301,6 +301,11 @@ export function GlobalDashboardClient({
                   locale={locale}
                   label={locale === 'ar' ? 'رابط التسجيل' : 'Join Link'}
                 />
+                <CopyButton
+                  text={`/event-reveal/${ev.slug}`}
+                  locale={locale}
+                  label={locale === 'ar' ? 'رابط الكشف' : 'Reveal Link'}
+                />
                 <Link
                   href={`/event-reveal/${ev.slug}`}
                   title={t('event.publicRevealLink', locale)}

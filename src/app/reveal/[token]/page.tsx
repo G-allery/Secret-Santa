@@ -5,6 +5,8 @@ import { getInvitationStateByToken } from '@/lib/services/invitations';
 import { getRequestBaseUrl } from '@/lib/site-url';
 import { PrivateInviteClient } from '@/components/PrivateInviteClient';
 
+export const dynamic = 'force-dynamic';
+
 export async function generateMetadata(context: {
   params: Promise<{ token: string }>;
 }): Promise<Metadata> {

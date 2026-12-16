@@ -10,6 +10,7 @@ import { GiftCrest, HollyCorner, PineDivider } from './SantaMotif';
 import { LanguageToggle } from './LanguageToggle';
 import { CountdownTimer } from './CountdownTimer';
 import { StatusBadge } from './StatusBadge';
+import { CopyButton } from './CopyButton';
 
 export function PublicRevealClient({
   locale,
@@ -92,6 +93,13 @@ export function PublicRevealClient({
             <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-[#1E2420]/75">
               <Calendar className="w-4 h-4 text-[#B91C1C]" />
               <span>{formatEventDateTime(event.exchange_at, event.timezone, locale)}</span>
+            </div>
+            <div className="pt-1 flex justify-center">
+              <CopyButton
+                text={`/event-reveal/${event.slug}`}
+                locale={locale}
+                label={t('event.publicRevealLink')}
+              />
             </div>
           </div>
 

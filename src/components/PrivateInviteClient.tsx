@@ -31,55 +31,125 @@ export function PrivateInviteClient({
   useEffect(() => {
     if (!isMatchVisible) return;
 
-    const triggerWarning = () => setCaptureWarning(true);
+    const triggerBlock = () => {
+      setPrivacyHidden(true);
+      setCaptureWarning(true);
+    };
+
     const handleVisibility = () => {
       if (document.hidden) setPrivacyHidden(true);
     };
-    const handleBlur = () => setPrivacyHidden(true);
+
+    const handleBlur = () => {
+      setPrivacyHidden(true);
+    };
+
+    // If user leaves or navigates back via bfcache, lock the match immediately
+    const handlePageHide = () => {
+      setPrivacyHidden(true);
+      setState({
+        state: 'already_redeemed',
+        eventName: state.event.name,
+      });
+    };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
-      if (
+      const isCaptureShortcut =
         e.key === 'PrintScreen' ||
-        ((e.ctrlKey || e.metaKey) && (key === 'c' || key === 'p' || key === 's' || key === 'u'))
-      ) {
+        e.key === 'F12' ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === 's' || key === 'i' || key === 'j' || key === 'c' || key === '3' || key === '4' || key === '5')) ||
+        ((e.ctrlKey || e.metaKey) && (key === 'c' || key === 'x' || key === 'p' || key === 's' || key === 'u'));
+
+      if (isCaptureShortcut) {
         e.preventDefault();
-        setPrivacyHidden(true);
-        triggerWarning();
+        e.stopPropagation();
+        triggerBlock();
       }
     };
 
-    const handleCopy = (e: ClipboardEvent) => {
-      e.preventDefault();
-      triggerWarning();
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'PrintScreen') {
+        try {
+          navigator.clipboard?.writeText('');
+        } catch {
+          // ignore
+        }
+        triggerBlock();
+      }
     };
 
-    let origGetDisplayMedia: typeof navigator.mediaDevices.getDisplayMedia | undefined;
+    const handleTouchStart = (e: TouchEvent) => {
+      // Multi-finger gestures (e.g. 3-finger screenshot swipe on Android) trigger immediate blackout
+      if (e.touches && e.touches.length >= 2) {
+        triggerBlock();
+      }
+    };
+
+    const handleClipboard = (e: ClipboardEvent) => {
+      e.preventDefault();
+      triggerBlock();
+    };
+
+    // Actively block browser screen-capture / screen-recording APIs while reveal is open
     const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
-    if (mediaDevices && typeof mediaDevices.getDisplayMedia === 'function') {
-      origGetDisplayMedia = mediaDevices.getDisplayMedia.bind(mediaDevices);
-      mediaDevices.getDisplayMedia = async (...args) => {
-        setPrivacyHidden(true);
-        triggerWarning();
-        return origGetDisplayMedia!(...args);
+    const origGetDisplayMedia =
+      mediaDevices && typeof mediaDevices.getDisplayMedia === 'function'
+        ? mediaDevices.getDisplayMedia.bind(mediaDevices)
+        : undefined;
+
+    if (mediaDevices && origGetDisplayMedia) {
+      mediaDevices.getDisplayMedia = async () => {
+        triggerBlock();
+        throw new DOMException('Screen capture is disabled on Secret Santa reveal', 'NotAllowedError');
+      };
+    }
+
+    const canvasProto =
+      typeof HTMLCanvasElement !== 'undefined' ? HTMLCanvasElement.prototype : undefined;
+    const origCaptureStream =
+      canvasProto && 'captureStream' in canvasProto
+        ? (canvasProto as HTMLCanvasElement & { captureStream: (...a: unknown[]) => MediaStream })
+            .captureStream
+        : undefined;
+
+    if (canvasProto && origCaptureStream) {
+      (
+        canvasProto as HTMLCanvasElement & { captureStream: (...a: unknown[]) => MediaStream }
+      ).captureStream = () => {
+        triggerBlock();
+        throw new DOMException('Capture is disabled on Secret Santa reveal', 'NotAllowedError');
       };
     }
 
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('blur', handleBlur);
+    window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('keydown', handleKeyDown, { capture: true });
-    document.addEventListener('copy', handleCopy);
+    window.addEventListener('keyup', handleKeyUp, { capture: true });
+    window.addEventListener('touchstart', handleTouchStart, { passive: true });
+    document.addEventListener('copy', handleClipboard);
+    document.addEventListener('cut', handleClipboard);
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('keydown', handleKeyDown, { capture: true });
-      document.removeEventListener('copy', handleCopy);
+      window.removeEventListener('keyup', handleKeyUp, { capture: true });
+      window.removeEventListener('touchstart', handleTouchStart);
+      document.removeEventListener('copy', handleClipboard);
+      document.removeEventListener('cut', handleClipboard);
       if (mediaDevices && origGetDisplayMedia) {
         mediaDevices.getDisplayMedia = origGetDisplayMedia;
       }
+      if (canvasProto && origCaptureStream) {
+        (
+          canvasProto as HTMLCanvasElement & { captureStream: (...a: unknown[]) => MediaStream }
+        ).captureStream = origCaptureStream;
+      }
     };
-  }, [isMatchVisible]);
+  }, [isMatchVisible, state]);
 
   async function handleRevealClick() {
     if (state.state !== 'ready' || redeeming) return;
@@ -87,6 +157,7 @@ export function PrivateInviteClient({
     try {
       const res = await fetch(`/api/invitations/${encodeURIComponent(token)}/redeem`, {
         method: 'POST',
+        cache: 'no-store',
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -140,14 +211,14 @@ export function PrivateInviteClient({
 
           {state.state === 'already_redeemed' && (
             <div className="text-center space-y-3 py-4">
-              <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-800 mx-auto flex items-center justify-center">
-                <Lock className="w-6 h-6" />
+              <div className="w-14 h-14 rounded-full bg-red-100 text-red-700 mx-auto flex items-center justify-center border-2 border-red-300">
+                <Lock className="w-7 h-7" />
               </div>
               <div className="text-xs font-bold text-[#B91C1C]">{state.eventName}</div>
-              <h1 className="text-xl font-bold text-[#0B2E1A]">
+              <h1 className="text-xl font-bold text-red-700">
                 {t('invite.alreadyUsedTitle')}
               </h1>
-              <p className="text-sm text-[#1E2420]/80 leading-relaxed">
+              <p className="text-sm text-[#1E2420]/85 leading-relaxed">
                 {t('invite.alreadyUsedBody')}
               </p>
             </div>
@@ -223,34 +294,48 @@ export function PrivateInviteClient({
               ) : (
                 <div className="space-y-4">
                   {captureWarning && (
-                    <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-start gap-2">
+                    <div className="p-3 rounded-xl bg-red-50 border-2 border-red-400 text-red-800 text-xs font-bold flex items-start gap-2">
                       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                       <span>{t('sec.captureWarning')}</span>
                     </div>
                   )}
 
                   <div
-                    onContextMenu={(e) => e.preventDefault()}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setCaptureWarning(true);
+                    }}
                     onDragStart={(e) => e.preventDefault()}
                     onCopy={(e) => {
                       e.preventDefault();
                       setCaptureWarning(true);
                     }}
-                    className="relative rounded-2xl bg-gradient-to-br from-[#991B1B] via-[#B91C1C] to-[#14532D] text-white p-6 text-center space-y-2 border-2 border-[#FDE68A]/70 shadow-xl ss-protected-secret ss-no-print"
+                    className={`relative rounded-2xl p-6 text-center space-y-2 border-2 shadow-xl ss-protected-secret ss-no-print overflow-hidden ${
+                      privacyHidden
+                        ? 'bg-black text-white border-red-500'
+                        : 'bg-gradient-to-br from-[#991B1B] via-[#B91C1C] to-[#14532D] text-white border-[#FDE68A]/70'
+                    }`}
                   >
                     {privacyHidden ? (
                       <button
                         type="button"
                         onClick={() => setPrivacyHidden(false)}
-                        className="w-full py-5 flex flex-col items-center justify-center gap-2 text-[#FFFDF9] cursor-pointer"
+                        className="w-full py-6 flex flex-col items-center justify-center gap-2 text-[#FFFDF9] cursor-pointer"
                       >
-                        <EyeOff className="w-6 h-6 text-[#FDE68A]" />
+                        <EyeOff className="w-7 h-7 text-[#FDE68A]" />
                         <span className="text-xs sm:text-sm leading-relaxed">
                           {t('sec.hiddenOnBlur')}
                         </span>
                       </button>
                     ) : (
-                      <div className="ss-animate-in">
+                      <div className="relative ss-animate-in pointer-events-none select-none">
+                        {/* Subtle viewer watermark */}
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 flex items-center justify-center opacity-10 text-[11px] font-bold tracking-widest -rotate-12 pointer-events-none select-none"
+                        >
+                          {state.participant.displayName} • CONFIDENTIAL
+                        </div>
                         <div className="text-xs text-[#FDE68A] font-bold">
                           {t('invite.yourPersonIs')}
                         </div>
@@ -261,9 +346,9 @@ export function PrivateInviteClient({
                     )}
                   </div>
 
-                  <p className="text-xs text-center text-[#14532D] font-semibold">
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-center text-amber-950 font-bold leading-relaxed">
                     {t('invite.sessionBoundNotice')}
-                  </p>
+                  </div>
                   <p className="text-[11px] text-center text-[#1E2420]/65 leading-relaxed">
                     {t('sec.disclaimer')}
                   </p>

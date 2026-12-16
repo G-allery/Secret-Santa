@@ -64,7 +64,7 @@ export type InvitationViewState =
 
 export async function getInvitationStateByToken(
   rawToken: string,
-  readCookieFn: (cookieName: string) => string | undefined
+  _readCookieFn?: (cookieName: string) => string | undefined
 ): Promise<InvitationViewState> {
   const db = await ensureDbReady();
   const tokenHash = sha256Hex(rawToken);
@@ -130,33 +130,7 @@ export async function getInvitationStateByToken(
   };
 
   if (row.redeemed_at !== null) {
-    const cookieVal = readCookieFn(getParticipantSessionCookieName(row.event_id));
-    const parsed = verifySignedPayload<BoundMatchSession>(cookieVal);
-    if (
-      parsed &&
-      parsed.eventId === row.event_id &&
-      parsed.drawRunId === row.draw_run_id &&
-      parsed.participantId === row.event_participant_id &&
-      row.session_token_hash &&
-      sha256Hex(parsed.sessionToken) === row.session_token_hash
-    ) {
-      const matchRes = await db.query<{ recipient_name: string }>(
-        `SELECT r.display_name AS recipient_name
-         FROM assignments a
-         JOIN event_participants r ON r.id = a.recipient_participant_id
-         WHERE a.draw_run_id = $1 AND a.giver_participant_id = $2
-         LIMIT 1`,
-        [row.draw_run_id, row.event_participant_id]
-      );
-      if (matchRes.rows[0]) {
-        return {
-          state: 'redeemed_same_session',
-          event: eventSummary,
-          participant: { id: row.event_participant_id, displayName: row.participant_name },
-          recipient: { displayName: matchRes.rows[0].recipient_name },
-        };
-      }
-    }
+    // Strict one-time reveal: once opened, re-entering or sharing the link never reveals the match again
     return { state: 'already_redeemed', eventName: row.event_name };
   }
 
