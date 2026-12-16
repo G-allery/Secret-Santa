@@ -23,7 +23,7 @@ export function PrivateInviteClient({
   const [state, setState] = useState<InvitationViewState>(initialState);
   const [rulesAccepted, setRulesAccepted] = useState(false);
   const [redeeming, setRedeeming] = useState(false);
-  const [privacyHidden, setPrivacyHidden] = useState(false);
+  const [isPeeking, setIsPeeking] = useState(false);
   const [captureWarning, setCaptureWarning] = useState(false);
 
   const isMatchVisible = state.state === 'redeemed_same_session';
@@ -32,21 +32,21 @@ export function PrivateInviteClient({
     if (!isMatchVisible) return;
 
     const triggerBlock = () => {
-      setPrivacyHidden(true);
+      setIsPeeking(false);
       setCaptureWarning(true);
     };
 
     const handleVisibility = () => {
-      if (document.hidden) setPrivacyHidden(true);
+      if (document.hidden) setIsPeeking(false);
     };
 
     const handleBlur = () => {
-      setPrivacyHidden(true);
+      setIsPeeking(false);
     };
 
     // If user leaves or navigates back via bfcache, lock the match immediately
     const handlePageHide = () => {
-      setPrivacyHidden(true);
+      setIsPeeking(false);
       setState({
         state: 'already_redeemed',
         eventName: state.event.name,
@@ -110,7 +110,7 @@ export function PrivateInviteClient({
     const origCaptureStream =
       canvasProto && 'captureStream' in canvasProto
         ? (canvasProto as HTMLCanvasElement & { captureStream: (...a: unknown[]) => MediaStream })
-            .captureStream
+          .captureStream
         : undefined;
 
     if (canvasProto && origCaptureStream) {
@@ -303,30 +303,42 @@ export function PrivateInviteClient({
                   <div
                     onContextMenu={(e) => {
                       e.preventDefault();
+                      setIsPeeking(false);
                       setCaptureWarning(true);
                     }}
                     onDragStart={(e) => e.preventDefault()}
                     onCopy={(e) => {
                       e.preventDefault();
+                      setIsPeeking(false);
                       setCaptureWarning(true);
                     }}
-                    className={`relative rounded-2xl p-6 text-center space-y-2 border-2 shadow-xl ss-protected-secret ss-no-print overflow-hidden ${
-                      privacyHidden
-                        ? 'bg-black text-white border-red-500'
-                        : 'bg-gradient-to-br from-[#991B1B] via-[#B91C1C] to-[#14532D] text-white border-[#FDE68A]/70'
+                    onPointerDown={(e) => {
+                      if (!e.isPrimary) {
+                        setIsPeeking(false);
+                        setCaptureWarning(true);
+                        return;
+                      }
+                      setIsPeeking(true);
+                    }}
+                    onPointerUp={() => setIsPeeking(false)}
+                    onPointerCancel={() => setIsPeeking(false)}
+                    onPointerLeave={() => setIsPeeking(false)}
+                    onTouchEnd={() => setIsPeeking(false)}
+                    onTouchCancel={() => setIsPeeking(false)}
+                    style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}
+                    className={`relative rounded-2xl p-6 text-center space-y-2 border-2 shadow-xl ss-protected-secret ss-no-print overflow-hidden cursor-pointer select-none ${
+                      !isPeeking
+                        ? 'bg-[#0B2E1A] text-white border-[#FDE68A]/50'
+                        : 'bg-gradient-to-br from-[#991B1B] via-[#B91C1C] to-[#14532D] text-white border-[#FDE68A]/80'
                     }`}
                   >
-                    {privacyHidden ? (
-                      <button
-                        type="button"
-                        onClick={() => setPrivacyHidden(false)}
-                        className="w-full py-6 flex flex-col items-center justify-center gap-2 text-[#FFFDF9] cursor-pointer"
-                      >
+                    {!isPeeking ? (
+                      <div className="w-full py-5 flex flex-col items-center justify-center gap-2 text-[#FFFDF9] pointer-events-none select-none">
                         <EyeOff className="w-7 h-7 text-[#FDE68A]" />
-                        <span className="text-xs sm:text-sm leading-relaxed">
+                        <span className="text-xs sm:text-sm font-semibold leading-relaxed">
                           {t('sec.hiddenOnBlur')}
                         </span>
-                      </button>
+                      </div>
                     ) : (
                       <div className="relative ss-animate-in pointer-events-none select-none">
                         {/* Subtle viewer watermark */}

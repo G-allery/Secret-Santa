@@ -726,8 +726,8 @@ export const TRANSLATION_DICTIONARY = {
 
   // Screenshot Protection
   'sec.hiddenOnBlur': {
-    ar: 'تم حجب الاسم لحماية الخصوصية ومنع التصوير — ارجع للصفحة أو اضغط هنا للعرض',
-    en: 'Hidden for anti-capture privacy — return or tap here to view',
+    ar: 'اضغط باستمرار هنا لرؤية الاسم (يختفي فوراً عند رفع إصبعك)',
+    en: 'Press & hold here to peek at the name (hides immediately on release)',
     approved: false,
     category: 'security',
   },
