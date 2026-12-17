@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/db/init';
 import { resolveEventRow } from '@/lib/auth';
 import { processDueReveals } from '@/lib/reveal-scheduler';
 import type { EventRecord } from '@/lib/services/events';
+import { getEventGuessingStatsAndResults } from '@/lib/services/guesses';
 
 export async function GET(
   _request: Request,
@@ -58,6 +59,8 @@ export async function GET(
     [event.id]
   );
 
+  const guessingStats = await getEventGuessingStatsAndResults(event.id, true);
+
   return NextResponse.json({
     revealed: true,
     event: {
@@ -75,5 +78,6 @@ export async function GET(
       status: event.status,
     },
     assignments: pairsRes.rows,
+    guessResults: guessingStats.results,
   });
 }

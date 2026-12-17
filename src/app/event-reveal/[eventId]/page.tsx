@@ -7,6 +7,7 @@ import { processDueReveals } from '@/lib/reveal-scheduler';
 import { LOCALE_COOKIE_NAME, normalizeLocale } from '@/lib/i18n';
 import { getRequestBaseUrl } from '@/lib/site-url';
 import type { EventRecord } from '@/lib/services/events';
+import { getEventGuessingStatsAndResults } from '@/lib/services/guesses';
 import { PublicRevealClient } from '@/components/PublicRevealClient';
 
 export async function generateMetadata(context: {
@@ -110,6 +111,7 @@ export default async function PublicRevealPage(context: {
   }
 
   let assignments: Array<{ giver: string; recipient: string }> = [];
+  let guessResults: Awaited<ReturnType<typeof getEventGuessingStatsAndResults>>['results'] = [];
   if (isRevealed) {
     const pairsRes = await db.query<{ giver: string; recipient: string }>(
       `SELECT g.display_name AS giver, r.display_name AS recipient
@@ -122,6 +124,8 @@ export default async function PublicRevealPage(context: {
       [event.id]
     );
     assignments = pairsRes.rows;
+    const stats = await getEventGuessingStatsAndResults(event.id, true);
+    guessResults = stats.results;
   }
 
   return (
@@ -142,6 +146,7 @@ export default async function PublicRevealPage(context: {
         currency: event.currency,
       }}
       assignments={assignments}
+      guessResults={guessResults}
     />
   );
 }

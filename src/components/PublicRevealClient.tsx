@@ -2,8 +2,20 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Calendar, CheckCircle2, Lock, Sparkles, Unlock, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  HelpCircle,
+  Lock,
+  Sparkles,
+  Unlock,
+  X,
+  XCircle,
+} from 'lucide-react';
 import type { Locale } from '@/lib/i18n';
+import type { GuessResultRow } from '@/lib/services/guesses';
 import { useT } from './I18nProvider';
 import { formatEventDateTime } from '@/lib/timezone';
 import { GiftCrest, HollyCorner, PineDivider } from './SantaMotif';
@@ -18,6 +30,7 @@ export function PublicRevealClient({
   canForceReveal = false,
   event,
   assignments,
+  guessResults = [],
 }: {
   locale: Locale;
   revealed: boolean;
@@ -35,6 +48,7 @@ export function PublicRevealClient({
     currency: string;
   };
   assignments: Array<{ giver: string; recipient: string }>;
+  guessResults?: GuessResultRow[];
 }) {
   const router = useRouter();
   const t = useT();
@@ -176,6 +190,108 @@ export function PublicRevealClient({
                   </div>
                 ))}
               </div>
+
+              {guessResults.length > 0 && (
+                <div className="pt-5 border-t border-[#14532D]/15 space-y-3">
+                  <div className="flex items-center justify-center gap-2 text-[#14532D] font-bold text-base sm:text-lg">
+                    <HelpCircle className="w-5 h-5 text-[#B91C1C]" />
+                    <span>{t('guess.resultsTableTitle')}</span>
+                  </div>
+
+                  {/* Mobile-first cards (below 640px) */}
+                  <div className="space-y-2.5 sm:hidden">
+                    {guessResults.map((row) => (
+                      <div
+                        key={row.participantId}
+                        className="p-3.5 rounded-xl bg-[#FBF7F0] border border-[#14532D]/15 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-sm text-[#0B2E1A] truncate">
+                            {row.participantName}
+                          </span>
+                          {row.isCorrect === true ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold shrink-0">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>{t('guess.correctBadge')}</span>
+                            </span>
+                          ) : row.isCorrect === false ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-800 text-xs font-bold shrink-0">
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>{t('guess.wrongBadge')}</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 text-xs font-semibold shrink-0">
+                              {t('guess.noGuess')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-[#14532D]/10">
+                          <div className="min-w-0">
+                            <div className="text-[#1E2420]/60">{t('guess.actualCol')}</div>
+                            <div className="font-semibold text-[#14532D] truncate">
+                              {row.actualSantaName || '—'}
+                            </div>
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[#1E2420]/60">{t('guess.guessCol')}</div>
+                            <div className="font-semibold text-[#0B2E1A] truncate">
+                              {row.guessedSantaName || t('guess.noGuess')}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Tablet/Desktop table */}
+                  <div className="hidden sm:block rounded-xl border border-[#14532D]/15 overflow-hidden">
+                    <table className="w-full text-sm text-start">
+                      <thead className="bg-[#14532D]/10 text-[#0B2E1A] text-xs font-bold">
+                        <tr>
+                          <th className="py-2.5 px-3 text-start">{t('guess.participantCol')}</th>
+                          <th className="py-2.5 px-3 text-start">{t('guess.actualCol')}</th>
+                          <th className="py-2.5 px-3 text-start">{t('guess.guessCol')}</th>
+                          <th className="py-2.5 px-3 text-start">{t('guess.resultCol')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#14532D]/10 bg-white">
+                        {guessResults.map((row) => (
+                          <tr key={row.participantId}>
+                            <td className="py-2.5 px-3 font-bold text-[#0B2E1A]">
+                              {row.participantName}
+                            </td>
+                            <td className="py-2.5 px-3 font-semibold text-[#14532D]">
+                              {row.actualSantaName || '—'}
+                            </td>
+                            <td className="py-2.5 px-3 text-[#1E2420]">
+                              {row.guessedSantaName || (
+                                <span className="text-stone-400">{t('guess.noGuess')}</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              {row.isCorrect === true ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <span>{t('guess.correctBadge')}</span>
+                                </span>
+                              ) : row.isCorrect === false ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 text-xs font-bold">
+                                  <XCircle className="w-3.5 h-3.5" />
+                                  <span>{t('guess.wrongBadge')}</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-600 text-xs font-semibold">
+                                  {t('guess.noGuess')}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -52,6 +52,14 @@ export async function GET(
       footer: 'Secret Santa Grand Reveal',
       accent: 'gold',
     });
+  } else if (kind === 'guess') {
+    res = renderChristmasOgCard({
+      badge: 'GUESS YOUR SECRET SANTA',
+      title: 'Who Got You a Gift? 👀',
+      subtitle: 'Pick who you think is your Secret Santa — results unlock at the grand reveal!',
+      footer: 'Tap to Submit Your Guess',
+      accent: 'red',
+    });
   } else {
     res = renderChristmasOgCard({
       badge: 'CHRISTMAS GIFT EXCHANGE',

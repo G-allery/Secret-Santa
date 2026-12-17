@@ -4,6 +4,10 @@ import { DrawError, generateValidDraw, type DrawRestrictionPair } from '../draw-
 import { logAdminAction } from '../audit';
 import type { AuthUser } from '../auth';
 import { normalizeFullName } from './participants';
+import {
+  ensureGuessingTokenForParticipant,
+  ensureGuessingTokensForEvent,
+} from './guesses';
 
 export interface DrawExecutionResult {
   drawRunId: string;
@@ -100,6 +104,7 @@ export async function executeEventDraw(
          WHERE event_id = $1 AND draw_run_id = $2`,
         [eventId, existingActive.id]
       );
+      await tx.query(`DELETE FROM participant_guesses WHERE event_id = $1`, [eventId]);
     }
 
     const maxRunRes = await tx.query<{ max_num: number | null }>(
@@ -141,6 +146,8 @@ export async function executeEventDraw(
         [eventId, drawRunId, pair.giverId, tokenHash, encryptedToken]
       );
     }
+
+    await ensureGuessingTokensForEvent(eventId, tx);
 
     // Automatically close registration and transition event to drawn
     await tx.query(
@@ -381,6 +388,8 @@ export async function addParticipantAfterDraw(
        VALUES ($1, $2, $3, $4, $5)`,
       [input.eventId, activeDraw.id, participantC.id, sha256Hex(rawTokenC), encryptToken(rawTokenC)]
     );
+
+    await ensureGuessingTokenForParticipant(input.eventId, participantC.id, tx);
 
     // Record targeted notifications ONLY for A and C (never containing recipient identities)
     await tx.query(

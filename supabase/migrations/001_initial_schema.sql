@@ -206,3 +206,29 @@ CREATE TABLE IF NOT EXISTS participant_notifications (
 
 CREATE INDEX IF NOT EXISTS idx_participant_notifications_participant
   ON participant_notifications(event_id, event_participant_id, created_at DESC);
+
+-- 15. Guessing Tokens (Private per-participant link to guess who their Secret Santa is)
+CREATE TABLE IF NOT EXISTS guessing_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  event_participant_id UUID NOT NULL REFERENCES event_participants(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  encrypted_token TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (event_id, event_participant_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_guessing_tokens_event ON guessing_tokens(event_id);
+
+-- 16. Participant Guesses (Strictly one guess per participant per event, separate from assignments)
+CREATE TABLE IF NOT EXISTS participant_guesses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  guesser_participant_id UUID NOT NULL REFERENCES event_participants(id) ON DELETE CASCADE,
+  guessed_santa_participant_id UUID NOT NULL REFERENCES event_participants(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (guesser_participant_id <> guessed_santa_participant_id),
+  UNIQUE (event_id, guesser_participant_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_participant_guesses_event ON participant_guesses(event_id);

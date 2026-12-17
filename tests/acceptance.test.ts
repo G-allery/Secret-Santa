@@ -18,6 +18,11 @@ import {
   getParticipantSessionCookieName,
 } from '../src/lib/services/invitations';
 import { processDueReveals, forcePublishEventReveal } from '../src/lib/reveal-scheduler';
+import {
+  getGuessPageStateByToken,
+  submitParticipantGuess,
+} from '../src/lib/services/guesses';
+import { buildEventDashboardPayload } from '../src/lib/services/event-dashboard';
 import { verifyLookupPasswordWithRateLimit } from '../src/lib/lookup-auth';
 import { getMergedTranslationList, getResolvedDictionary } from '../src/lib/i18n/server';
 import { checkRateLimit, clearRateLimit } from '../src/lib/rate-limit';
@@ -673,5 +678,197 @@ test('Multi-event Secret Santa end-to-end acceptance suite', async (suite) => {
         }),
       (err: unknown) => err instanceof DrawServiceError && err.code === 'DRAW_LOCKED_AFTER_REVEAL'
     );
+  });
+
+  await suite.test('22. Guess Your Secret Santa feature works securely end-to-end', async () => {
+    const evGuess = await createEvent(
+      {
+        name: 'Guessing Event',
+        exchangeDate: '2026-12-27',
+        exchangeTime: '20:00',
+        timezone: 'Africa/Cairo',
+      },
+      owner
+    );
+
+    const r1 = await registerEventParticipant({
+      eventId: evGuess.id,
+      firstName: 'Ahmed',
+      lastName: 'One',
+      source: 'admin_added',
+    });
+    const r2 = await registerEventParticipant({
+      eventId: evGuess.id,
+      firstName: 'Mark',
+      lastName: 'Two',
+      source: 'admin_added',
+    });
+    const r3 = await registerEventParticipant({
+      eventId: evGuess.id,
+      firstName: 'John',
+      lastName: 'Three',
+      source: 'admin_added',
+    });
+    assert.equal(r1.status, 'created');
+    assert.equal(r2.status, 'created');
+    assert.equal(r3.status, 'created');
+    if (r1.status !== 'created' || r2.status !== 'created' || r3.status !== 'created') {
+      throw new Error('Expected created participants');
+    }
+    const g1 = r1.participant;
+    const g2 = r2.participant;
+    const g3 = r3.participant;
+
+    const drawG = await executeEventDraw(evGuess.id, owner, 'initial');
+
+    // Add a 4th participant after the draw and verify they get a guessing token + latest assignment is used
+    const addLate = await addParticipantAfterDraw({
+      eventId: evGuess.id,
+      switchParticipantId: g1.id,
+      firstName: 'Peter',
+      lastName: 'Late',
+      actorUser: owner,
+    });
+    const g4Id = addLate.newParticipant.id;
+
+    // Fetch dashboard payload to get guessing paths & verify stats before reveal
+    const dashInitial = await buildEventDashboardPayload(evGuess.id);
+    assert.ok(dashInitial);
+    assert.equal(dashInitial.participants.length, 4);
+    assert.equal(dashInitial.guessingStats.revealed, false);
+    assert.equal(dashInitial.guessingStats.totalParticipants, 4);
+    assert.equal(dashInitial.guessingStats.submittedGuessesCount, 0);
+    assert.equal(dashInitial.guessingStats.notGuessedCount, 4);
+    assert.equal(dashInitial.guessingStats.correctGuessesCount, null);
+    assert.equal(dashInitial.guessingStats.incorrectGuessesCount, null);
+    assert.equal(dashInitial.guessingStats.accuracyPercentage, null);
+    assert.deepEqual(dashInitial.guessingStats.results, []);
+
+    const tokenByPartId = new Map<string, string>();
+    for (const p of dashInitial.participants) {
+      assert.ok(
+        p.guessPath && p.guessPath.startsWith('/guess/'),
+        'Every participant must have a guessPath'
+      );
+      tokenByPartId.set(p.id, p.guessPath.replace('/guess/', ''));
+    }
+
+    const tokenG4 = tokenByPartId.get(g4Id)!;
+    const tokenG1 = tokenByPartId.get(g1.id)!;
+
+    // Verify participant page state before submitting guess (no assignment leakage)
+    const g4StateBefore = await getGuessPageStateByToken(tokenG4);
+    assert.equal(g4StateBefore.state, 'ready_to_guess');
+    assert.equal(g4StateBefore.candidates.length, 3);
+    assert.equal(
+      g4StateBefore.candidates.some((c) => c.id === g4Id),
+      false,
+      'Self must not appear in candidate list'
+    );
+    assert.equal('actualSantaName' in g4StateBefore, false);
+
+    // Reject self-guess
+    const selfRes = await submitParticipantGuess(tokenG4, g4Id);
+    assert.equal(selfRes.status, 'cannot_guess_self');
+
+    // Reject candidate from a different event (Event A)
+    const evAPartRes = await db.query<{ id: string }>(
+      `SELECT id FROM event_participants WHERE event_id = $1 LIMIT 1`,
+      [eventA.id]
+    );
+    const crossEventRes = await submitParticipantGuess(tokenG4, evAPartRes.rows[0].id);
+    assert.equal(crossEventRes.status, 'invalid_candidate');
+
+    // Inspect true Secret Santa of g4 (Peter Late) after splice -> must be g1 (Ahmed One)
+    const trueSantasRes = await db.query<{
+      giver_participant_id: string;
+      recipient_participant_id: string;
+    }>(
+      `SELECT giver_participant_id, recipient_participant_id
+       FROM assignments WHERE draw_run_id = $1`,
+      [drawG.drawRunId]
+    );
+    const santaOfRecipient = new Map(
+      trueSantasRes.rows.map((r) => [r.recipient_participant_id, r.giver_participant_id])
+    );
+    assert.equal(santaOfRecipient.get(g4Id), g1.id);
+
+    // Submit CORRECT guess for Peter Late (guesses Ahmed One)
+    const g4Submit = await submitParticipantGuess(tokenG4, g1.id);
+    assert.equal(g4Submit.status, 'created');
+    assert.equal(g4Submit.guessedSantaName, g1.display_name);
+
+    // Prevent changing guess after submission
+    const duplicateRes = await submitParticipantGuess(tokenG4, g2.id);
+    assert.equal(duplicateRes.status, 'already_guessed');
+
+    // Submit WRONG guess for Ahmed One (pick any eligible candidate != Ahmed's actual Santa)
+    const actualSantaOfG1 = santaOfRecipient.get(g1.id)!;
+    const wrongCandidateForG1 = [g2.id, g3.id, g4Id].find((id) => id !== actualSantaOfG1)!;
+    const g1Submit = await submitParticipantGuess(tokenG1, wrongCandidateForG1);
+    assert.equal(g1Submit.status, 'created');
+
+    // Simulate status='completed' WITHOUT revealed_at -> MUST still hide all results & correctness!
+    await db.query(`UPDATE events SET status = 'completed', revealed_at = NULL WHERE id = $1`, [
+      evGuess.id,
+    ]);
+
+    const g4StateLocked = await getGuessPageStateByToken(tokenG4);
+    assert.equal(g4StateLocked.state, 'submitted_waiting');
+    assert.equal(g4StateLocked.guessedSantaName, g1.display_name);
+    assert.equal('actualSantaName' in g4StateLocked, false);
+    assert.equal('isCorrect' in g4StateLocked, false);
+
+    const dashCompletedButUnrevealed = await buildEventDashboardPayload(evGuess.id);
+    assert.ok(dashCompletedButUnrevealed);
+    assert.equal(dashCompletedButUnrevealed.guessingStats.revealed, false);
+    assert.equal(dashCompletedButUnrevealed.guessingStats.submittedGuessesCount, 2);
+    assert.equal(dashCompletedButUnrevealed.guessingStats.notGuessedCount, 2);
+    assert.equal(dashCompletedButUnrevealed.guessingStats.correctGuessesCount, null);
+    assert.equal(dashCompletedButUnrevealed.guessingStats.incorrectGuessesCount, null);
+    assert.equal(dashCompletedButUnrevealed.guessingStats.accuracyPercentage, null);
+    assert.deepEqual(dashCompletedButUnrevealed.guessingStats.results, []);
+
+    // Restore status='drawn' and perform official reveal
+    await db.query(`UPDATE events SET status = 'drawn' WHERE id = $1`, [evGuess.id]);
+    await forcePublishEventReveal(evGuess.id, owner.id);
+
+    // Verify participant result page after official reveal
+    const g4StateRevealed = await getGuessPageStateByToken(tokenG4);
+    assert.equal(g4StateRevealed.state, 'revealed_result');
+    assert.equal(g4StateRevealed.actualSantaName, g1.display_name);
+    assert.equal(g4StateRevealed.guessedSantaName, g1.display_name);
+    assert.equal(g4StateRevealed.isCorrect, true);
+
+    const g1StateRevealed = await getGuessPageStateByToken(tokenG1);
+    assert.equal(g1StateRevealed.state, 'revealed_result');
+    assert.equal(g1StateRevealed.isCorrect, false);
+
+    // Verify admin dashboard guessing stats & full comparison after official reveal
+    const dashRevealed = await buildEventDashboardPayload(evGuess.id);
+    assert.ok(dashRevealed);
+    assert.equal(dashRevealed.guessingStats.revealed, true);
+    assert.equal(dashRevealed.guessingStats.totalParticipants, 4);
+    assert.equal(dashRevealed.guessingStats.submittedGuessesCount, 2);
+    assert.equal(dashRevealed.guessingStats.notGuessedCount, 2);
+    assert.equal(dashRevealed.guessingStats.correctGuessesCount, 1);
+    assert.equal(dashRevealed.guessingStats.incorrectGuessesCount, 1);
+    assert.equal(dashRevealed.guessingStats.accuracyPercentage, 50);
+    assert.equal(dashRevealed.guessingStats.results.length, 4);
+
+    const peterRow = dashRevealed.guessingStats.results.find((r) => r.participantId === g4Id);
+    assert.ok(peterRow);
+    assert.equal(peterRow.actualSantaName, g1.display_name);
+    assert.equal(peterRow.guessedSantaName, g1.display_name);
+    assert.equal(peterRow.isCorrect, true);
+
+    const ahmedRow = dashRevealed.guessingStats.results.find((r) => r.participantId === g1.id);
+    assert.ok(ahmedRow);
+    assert.equal(ahmedRow.isCorrect, false);
+
+    // After official reveal, unguessed participants cannot submit a late guess
+    const tokenG2 = tokenByPartId.get(g2.id)!;
+    const lateSubmit = await submitParticipantGuess(tokenG2, g3.id);
+    assert.equal(lateSubmit.status, 'guessing_closed');
   });
 });

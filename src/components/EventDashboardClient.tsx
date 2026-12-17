@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Edit3,
   Eye,
+  HelpCircle,
   History,
   Home,
   Link2,
@@ -22,11 +23,13 @@ import {
   UserPlus,
   Users,
   X,
+  XCircle,
 } from 'lucide-react';
 import type { Locale } from '@/lib/i18n';
 import { t as staticT } from '@/lib/i18n';
 import { useT } from './I18nProvider';
 import type { EventRecord } from '@/lib/services/events';
+import type { EventGuessingStats } from '@/lib/services/guesses';
 import {
   COMMON_TIMEZONES,
   formatEventDateTime,
@@ -48,6 +51,8 @@ interface ParticipantRow {
   invitationStatus: 'none' | 'pending' | 'redeemed' | 'revoked';
   redeemedAt: string | null;
   invitePath: string | null;
+  guessPath: string | null;
+  hasGuessed: boolean;
 }
 
 interface EventAdminRow {
@@ -89,6 +94,7 @@ interface EventPayload {
   } | null;
   auditLogs: AuditLogRow[];
   history: Array<{ id: string; snapshot: Record<string, unknown>; recorded_at: string }>;
+  guessingStats: EventGuessingStats;
 }
 
 type SectionTab = 'overview' | 'participants' | 'draw' | 'settings';
@@ -743,6 +749,158 @@ export function EventDashboardClient({
             </div>
           </div>
 
+          {/* Guessing Statistics Section */}
+          <div className="ss-card p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-[#10271D]">
+                <HelpCircle className="w-5 h-5 text-[#B91C1C]" />
+                <span>{t('guess.statsTitle', locale)}</span>
+              </div>
+              {!data.guessingStats.revealed && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>{t('guess.lockedUntilReveal', locale)}</span>
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              <div className="p-3 rounded-xl bg-[#F5F0E5]/70 border border-[#173729]/10">
+                <div className="text-[11px] text-[#202622]/70">{t('nav.participants', locale)}</div>
+                <div className="text-xl font-bold text-[#173729] mt-0.5">
+                  {data.guessingStats.totalParticipants}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-[#F5F0E5]/70 border border-[#173729]/10">
+                <div className="text-[11px] text-[#202622]/70">{t('guess.submittedCount', locale)}</div>
+                <div className="text-xl font-bold text-[#173729] mt-0.5">
+                  {data.guessingStats.submittedGuessesCount}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-[#F5F0E5]/70 border border-[#173729]/10">
+                <div className="text-[11px] text-[#202622]/70">{t('guess.pendingCount', locale)}</div>
+                <div className="text-xl font-bold text-[#B91C1C] mt-0.5">
+                  {data.guessingStats.notGuessedCount}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+                <div className="text-[11px] text-emerald-900/75">{t('guess.correctCount', locale)}</div>
+                <div className="text-xl font-bold text-emerald-800 mt-0.5">
+                  {data.guessingStats.revealed ? data.guessingStats.correctGuessesCount : '🔒'}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-red-50/70 border border-red-200/70">
+                <div className="text-[11px] text-red-900/75">{t('guess.wrongCount', locale)}</div>
+                <div className="text-xl font-bold text-red-800 mt-0.5">
+                  {data.guessingStats.revealed ? data.guessingStats.incorrectGuessesCount : '🔒'}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/70">
+                <div className="text-[11px] text-amber-900/80">{t('guess.accuracy', locale)}</div>
+                <div className="text-xl font-bold text-amber-900 mt-0.5">
+                  {data.guessingStats.revealed && data.guessingStats.accuracyPercentage !== null
+                    ? `${data.guessingStats.accuracyPercentage}%`
+                    : '🔒'}
+                </div>
+              </div>
+            </div>
+
+            {data.guessingStats.revealed && data.guessingStats.results.length > 0 && (
+              <div className="pt-2 space-y-2.5">
+                <h4 className="font-bold text-xs sm:text-sm text-[#10271D]">
+                  {t('guess.resultsTableTitle', locale)}
+                </h4>
+
+                {/* Mobile cards */}
+                <div className="space-y-2 sm:hidden">
+                  {data.guessingStats.results.map((row) => (
+                    <div
+                      key={row.participantId}
+                      className="p-3 rounded-xl bg-[#F5F0E5]/60 border border-[#173729]/15 space-y-1.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#10271D] truncate">{row.participantName}</span>
+                        {row.isCorrect === true ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold shrink-0">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{t('guess.correctBadge', locale)}</span>
+                          </span>
+                        ) : row.isCorrect === false ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-bold shrink-0">
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>{t('guess.wrongBadge', locale)}</span>
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 font-semibold shrink-0">
+                            {t('guess.noGuess', locale)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#173729]/10">
+                        <div className="min-w-0">
+                          <div className="text-[#202622]/60">{t('guess.actualCol', locale)}</div>
+                          <div className="font-semibold text-[#173729] truncate">
+                            {row.actualSantaName || '—'}
+                          </div>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[#202622]/60">{t('guess.guessCol', locale)}</div>
+                          <div className="font-semibold text-[#10271D] truncate">
+                            {row.guessedSantaName || t('guess.noGuess', locale)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop table */}
+                <div className="hidden sm:block rounded-xl border border-[#173729]/15 overflow-hidden">
+                  <table className="w-full text-xs text-start">
+                    <thead className="bg-[#173729]/10 text-[#10271D] font-bold">
+                      <tr>
+                        <th className="py-2 px-3 text-start">{t('guess.participantCol', locale)}</th>
+                        <th className="py-2 px-3 text-start">{t('guess.actualCol', locale)}</th>
+                        <th className="py-2 px-3 text-start">{t('guess.guessCol', locale)}</th>
+                        <th className="py-2 px-3 text-start">{t('guess.resultCol', locale)}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#173729]/10 bg-white">
+                      {data.guessingStats.results.map((row) => (
+                        <tr key={row.participantId}>
+                          <td className="py-2 px-3 font-bold text-[#10271D]">{row.participantName}</td>
+                          <td className="py-2 px-3 font-semibold text-[#173729]">
+                            {row.actualSantaName || '—'}
+                          </td>
+                          <td className="py-2 px-3 text-[#202622]">
+                            {row.guessedSantaName || t('guess.noGuess', locale)}
+                          </td>
+                          <td className="py-2 px-3">
+                            {row.isCorrect === true ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>{t('guess.correctBadge', locale)}</span>
+                              </span>
+                            ) : row.isCorrect === false ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-bold">
+                                <XCircle className="w-3.5 h-3.5" />
+                                <span>{t('guess.wrongBadge', locale)}</span>
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 font-semibold">
+                                {t('guess.noGuess', locale)}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Reveal Status & Recent Audit Actions */}
           <div className="ss-card p-4 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1114,7 +1272,7 @@ export function EventDashboardClient({
                   >
                     <div className="min-w-0">
                       <div className="font-bold text-[#10271D]">{p.display_name}</div>
-                      <div className="text-xs mt-0.5">
+                      <div className="text-xs mt-0.5 flex flex-wrap items-center gap-2">
                         {p.invitationStatus === 'pending' && (
                           <span className="text-amber-700 font-semibold">
                             • {t('inv.pending', locale)}
@@ -1130,6 +1288,13 @@ export function EventDashboardClient({
                             • {t('inv.revoked', locale)}
                           </span>
                         )}
+                        <span
+                          className={`font-semibold ${
+                            p.hasGuessed ? 'text-emerald-700' : 'text-[#202622]/55'
+                          }`}
+                        >
+                          • {p.hasGuessed ? t('guess.guessedStatus', locale) : t('guess.notGuessedStatus', locale)}
+                        </span>
                       </div>
                     </div>
 
@@ -1153,6 +1318,19 @@ export function EventDashboardClient({
                           {t('inv.replaceLink', locale)}
                         </button>
                       ) : null}
+
+                      {p.guessPath && (
+                        <CopyButton
+                          text={p.guessPath}
+                          locale={locale}
+                          label={t('guess.linkBtn', locale)}
+                          sharePrefix={
+                            locale === 'ar'
+                              ? `أهلاً يا ${p.display_name}! يلا نخمن مين السيكريت سانتا بتاعك 👀🎅🏻\n\nخش اختار تخمينك في فعالية ${ev.name} من هنا قبل ما النتايج تظهر ❤️`
+                              : `Hey ${p.display_name}! Time to guess who your Secret Santa is 👀🎅🏻\n\nSubmit your secret guess for ${ev.name} here before the reveal ❤️`
+                          }
+                        />
+                      )}
 
                       <button
                         type="button"
